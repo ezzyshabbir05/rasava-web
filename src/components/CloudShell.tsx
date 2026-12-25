@@ -19,6 +19,7 @@ import {
 } from '@astryxdesign/core/SideNav';
 import { Text } from '@astryxdesign/core/Text';
 import {
+  BookOpenText,
   Building2,
   CheckCircle2,
   KeyRound,
@@ -35,6 +36,7 @@ import {
   Sun,
   Tag,
   Users,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { useThemeMode } from '../lib/theme.tsx';
 import { isPlatformAdminRole, type WebRouteId } from '../lib/navigation.ts';
@@ -217,6 +219,8 @@ export function CloudShell({
   ];
 
   const ownerConfigNav: NavEntry[] = [
+    { id: 'owner-menu', label: 'Menu Catalog', icon: BookOpenText },
+    { id: 'owner-floorplan', label: 'Areas & Tables', icon: UtensilsCrossed },
     { id: 'owner-staff', label: 'Staff & Quick PINs', icon: Users },
     { id: 'owner-billing', label: 'Billing & GST Rules', icon: Receipt },
     { id: 'owner-settings', label: 'Outlet Profile', icon: Settings },

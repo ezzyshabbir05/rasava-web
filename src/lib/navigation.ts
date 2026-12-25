@@ -10,6 +10,8 @@ export type OwnerRouteId =
   | 'owner-overview'
   | 'owner-license'
   | 'owner-devices'
+  | 'owner-menu'
+  | 'owner-floorplan'
   | 'owner-staff'
   | 'owner-billing'
   | 'owner-settings';
@@ -44,6 +46,10 @@ export function routeTitle(route: WebRouteId): string {
       return 'License & Receipts';
     case 'owner-devices':
       return 'Master Station & Sync';
+    case 'owner-menu':
+      return 'Menu Catalog';
+    case 'owner-floorplan':
+      return 'Areas & Tables';
     case 'owner-staff':
       return 'Staff & Quick PINs';
     case 'owner-billing':
@@ -77,6 +83,8 @@ export function readInitialHashRoute(role: string): WebRouteId {
     'owner-overview',
     'owner-license',
     'owner-devices',
+    'owner-menu',
+    'owner-floorplan',
     'owner-staff',
     'owner-billing',
     'owner-settings',

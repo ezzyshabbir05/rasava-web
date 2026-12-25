@@ -344,3 +344,89 @@ export interface TaxGroupDto {
   is_inclusive: boolean;
   is_default: boolean;
 }
+
+export interface ModifierOptionDto {
+  name: string;
+  price_delta_minor: number;
+  is_default?: boolean;
+}
+
+export interface ModifierGroupDto {
+  name: string;
+  min_select: number;
+  max_select: number;
+  options: ModifierOptionDto[];
+}
+
+export interface MenuCategoryDto {
+  id: string;
+  parent_id: string | null;
+  name: string;
+  description: string;
+  display_order: number;
+  is_active: boolean;
+  version: number;
+}
+
+export interface OutletMergedMenuItemDto extends Record<string, unknown> {
+  id: string;
+  category_id: string;
+  category_name: string;
+  name: string;
+  short_code: string | null;
+  description: string;
+  dietary_type: 'VEG' | 'NON_VEG' | 'EGG';
+  base_price_minor: number;
+  effective_price_minor: number;
+  container_charge_minor: number;
+  tax_group_id: string | null;
+  hsn_sac_code: string | null;
+  kitchen_station: string;
+  modifiers_json: ModifierGroupDto[];
+  is_available: boolean;
+  is_active: boolean;
+  has_override: boolean;
+  version: number;
+}
+
+export interface ItemPriceOverrideDto {
+  id: string;
+  outlet_id: string;
+  item_id: string;
+  section_id: string | null;
+  channel_code: string | null;
+  price_minor: number;
+}
+
+export interface CatalogBundleDto {
+  categories: MenuCategoryDto[];
+  items: OutletMergedMenuItemDto[];
+  price_overrides: ItemPriceOverrideDto[];
+}
+
+export interface FloorSectionDto {
+  id: string;
+  outlet_id: string;
+  name: string;
+  service_charge_enabled: boolean;
+  service_charge_bps: number;
+  display_order: number;
+  is_active: boolean;
+  version: number;
+}
+
+export interface DiningTableDto extends Record<string, unknown> {
+  id: string;
+  outlet_id: string;
+  section_id: string;
+  table_code: string;
+  capacity: number;
+  display_order: number;
+  is_active: boolean;
+  version: number;
+}
+
+export interface TablesBundleDto {
+  sections: FloorSectionDto[];
+  tables: DiningTableDto[];
+}

@@ -47,6 +47,8 @@ import {
 } from '../../lib/index.ts';
 import { routeTitle, type OwnerRouteId } from '../../lib/navigation.ts';
 import { BillingSettingsPanel } from './BillingSettingsPanel.tsx';
+import { FloorplanPanel } from './FloorplanPanel.tsx';
+import { MenuPanel } from './MenuPanel.tsx';
 import { StaffPanel } from './StaffPanel.tsx';
 
 type DeviceRow = DeviceDto & Record<string, unknown>;
@@ -429,6 +431,8 @@ export function OwnerWorkspace({
             </VStack>
           )}
 
+          {route === 'owner-menu' && <MenuPanel api={api} outletId={selectedOutlet.id} />}
+          {route === 'owner-floorplan' && <FloorplanPanel api={api} outletId={selectedOutlet.id} />}
           {route === 'owner-staff' && <StaffPanel api={api} outletId={selectedOutlet.id} />}
           {route === 'owner-billing' && <BillingSettingsPanel api={api} outletId={selectedOutlet.id} />}
 
