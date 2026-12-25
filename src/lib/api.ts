@@ -20,54 +20,159 @@ export class ApiError extends Error {
 export interface ApiClientOptions {
   baseUrl?: string;
   onAuthLost?: () => void;
+  onSessionSynced?: (auth: AuthResponse) => void;
 }
+
+interface RefreshOutcome {
+  auth: AuthResponse | null;
+  /** True only when the server explicitly rejected the refresh cookie (401/403). */
+  authRejected: boolean;
+}
+
+type AuthBroadcastMessage =
+  | { type: 'LOGOUT' }
+  | { type: 'LOGIN'; auth: AuthResponse };
 
 export class RasavaApiClient {
   readonly baseUrl: string;
   private accessToken: string | null = null;
-  private refreshPromise: Promise<string | null> | null = null;
+  private refreshInFlight: Promise<RefreshOutcome> | null = null;
+  private proactiveTimer: number | null = null;
+  private channel: BroadcastChannel | null = null;
   private readonly onAuthLost?: () => void;
+  private readonly onSessionSynced?: (auth: AuthResponse) => void;
 
   constructor(opts: ApiClientOptions = {}) {
     this.baseUrl = (opts.baseUrl || DEFAULT_API_BASE_URL).replace(/\/+$/, '');
     this.onAuthLost = opts.onAuthLost;
+    this.onSessionSynced = opts.onSessionSynced;
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        this.channel = new BroadcastChannel('rasava_auth');
+        this.channel.onmessage = (event: MessageEvent<AuthBroadcastMessage>) => {
+          const msg = event.data;
+          if (!msg || typeof msg !== 'object') return;
+          if (msg.type === 'LOGOUT') {
+            this.clearSessionLocal();
+            this.onAuthLost?.();
+          } else if (msg.type === 'LOGIN' && msg.auth?.access_token) {
+            this.applySessionLocal(msg.auth);
+            this.onSessionSynced?.(msg.auth);
+          }
+        };
+      } catch {
+        this.channel = null;
+      }
+    }
+  }
+
+  dispose() {
+    this.clearProactiveTimer();
+    if (this.channel) {
+      this.channel.close();
+      this.channel = null;
+    }
+  }
+
+  private clearProactiveTimer() {
+    if (this.proactiveTimer !== null) {
+      window.clearTimeout(this.proactiveTimer);
+      this.proactiveTimer = null;
+    }
+  }
+
+  private scheduleProactiveRefresh(expiresInSecs: number) {
+    this.clearProactiveTimer();
+    // Refresh ~60s before JWT expires (min 15s) so normal API calls rarely hit 401.
+    const delayMs = Math.max(15, expiresInSecs - 60) * 1000;
+    this.proactiveTimer = window.setTimeout(() => {
+      void this.refreshWithOutcome().then((outcome) => {
+        if (outcome.authRejected) {
+          this.onAuthLost?.();
+        }
+      });
+    }, delayMs);
+  }
+
+  private applySessionLocal(auth: AuthResponse) {
+    this.accessToken = auth.access_token;
+    if (auth.expires_in_secs > 0) {
+      this.scheduleProactiveRefresh(auth.expires_in_secs);
+    }
+  }
+
+  private clearSessionLocal() {
+    this.accessToken = null;
+    this.clearProactiveTimer();
   }
 
   setAccessToken(token: string | null) {
     this.accessToken = token;
+    if (!token) {
+      this.clearProactiveTimer();
+    }
+  }
+
+  /** Called after explicit login/register so other open tabs stay in sync. */
+  announceLogin(auth: AuthResponse) {
+    this.applySessionLocal(auth);
+    this.channel?.postMessage({ type: 'LOGIN', auth } satisfies AuthBroadcastMessage);
+  }
+
+  /** Called after explicit logout/logout-all so other open tabs sign out cleanly. */
+  announceLogout() {
+    this.clearSessionLocal();
+    this.channel?.postMessage({ type: 'LOGOUT' } satisfies AuthBroadcastMessage);
   }
 
   getAccessToken(): string | null {
     return this.accessToken;
   }
 
-  async refresh(): Promise<AuthResponse | null> {
-    try {
-      const res = await fetch(`${this.baseUrl}/api/v1/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-      });
-      if (!res.ok) {
-        this.accessToken = null;
-        return null;
+  private async runRefreshRequest(): Promise<RefreshOutcome> {
+    const exec = async (): Promise<RefreshOutcome> => {
+      try {
+        const res = await fetch(`${this.baseUrl}/api/v1/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (res.status === 401 || res.status === 403) {
+          this.clearSessionLocal();
+          return { auth: null, authRejected: true };
+        }
+        if (!res.ok) {
+          // Transient 5xx / proxy restart — preserve local session & let next call retry.
+          return { auth: null, authRejected: false };
+        }
+        const data = (await res.json()) as AuthResponse;
+        this.applySessionLocal(data);
+        return { auth: data, authRejected: false };
+      } catch {
+        // Offline / network drop — preserve local session.
+        return { auth: null, authRejected: false };
       }
-      const data = (await res.json()) as AuthResponse;
-      this.accessToken = data.access_token;
-      return data;
-    } catch {
-      return null;
+    };
+
+    // Serialize refresh across multiple open tabs in the same browser so rotation never races.
+    if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+      return navigator.locks.request('rasava-auth-refresh', exec);
     }
+    return exec();
   }
 
-  private async ensureFreshToken(): Promise<string | null> {
-    if (!this.refreshPromise) {
-      this.refreshPromise = this.refresh()
-        .then((r) => r?.access_token ?? null)
-        .finally(() => {
-          this.refreshPromise = null;
-        });
+  private refreshWithOutcome(): Promise<RefreshOutcome> {
+    if (!this.refreshInFlight) {
+      this.refreshInFlight = this.runRefreshRequest().finally(() => {
+        this.refreshInFlight = null;
+      });
     }
-    return this.refreshPromise;
+    return this.refreshInFlight;
+  }
+
+  async refresh(): Promise<AuthResponse | null> {
+    const outcome = await this.refreshWithOutcome();
+    return outcome.auth;
   }
 
   async request<T>(
@@ -92,16 +197,21 @@ export class RasavaApiClient {
       credentials: 'include',
     });
 
-    if (res.status === 401 && !skipAuth && path !== '/api/v1/auth/login' && path !== '/api/v1/auth/refresh') {
-      const newToken = await this.ensureFreshToken();
-      if (newToken) {
-        headers.set('Authorization', `Bearer ${newToken}`);
+    if (
+      res.status === 401 &&
+      !skipAuth &&
+      path !== '/api/v1/auth/login' &&
+      path !== '/api/v1/auth/refresh'
+    ) {
+      const outcome = await this.refreshWithOutcome();
+      if (outcome.auth) {
+        headers.set('Authorization', `Bearer ${outcome.auth.access_token}`);
         res = await fetch(`${this.baseUrl}${path}`, {
           ...rest,
           headers,
           credentials: 'include',
         });
-      } else {
+      } else if (outcome.authRejected) {
         this.onAuthLost?.();
       }
     }

@@ -38,10 +38,20 @@ export default function App() {
     () =>
       new RasavaApiClient({
         baseUrl: API_BASE,
-        onAuthLost: () => setUser(null),
+        onAuthLost: () => {
+          setUser(null);
+          setOutlets([]);
+          setSelectedOutletId(null);
+        },
+        onSessionSynced: (auth) => {
+          setUser(auth.user);
+          setRoute(readInitialHashRoute(auth.user.role));
+        },
       }),
     [],
   );
+
+  useEffect(() => () => api.dispose(), [api]);
 
   const loadOwnerOutlets = useCallback(async () => {
     try {
@@ -92,7 +102,7 @@ export default function App() {
     } catch {
       // ignore
     }
-    api.setAccessToken(null);
+    api.announceLogout();
     setUser(null);
     setOutlets([]);
     setSelectedOutletId(null);
@@ -111,6 +121,7 @@ export default function App() {
       <LoginPage
         api={api}
         onAuthenticated={(res) => {
+          api.announceLogin(res);
           setUser(res.user);
           navigate(readInitialHashRoute(res.user.role));
         }}
@@ -174,8 +185,10 @@ export default function App() {
         isOpen={securityOpen}
         onOpenChange={setSecurityOpen}
         onSignedOut={() => {
-          api.setAccessToken(null);
+          api.announceLogout();
           setUser(null);
+          setOutlets([]);
+          setSelectedOutletId(null);
         }}
       />
     </>

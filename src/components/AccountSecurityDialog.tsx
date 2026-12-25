@@ -1,13 +1,26 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Divider } from '@astryxdesign/core/Divider';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { ApiError, type RasavaApiClient } from '../lib/index.ts';
+import { Monitor, Trash2 } from 'lucide-react';
+import { ApiError, formatISTDateTime, type RasavaApiClient } from '../lib/index.ts';
+
+interface ActiveSessionDto {
+  family_id: string;
+  device_label: string;
+  ip_address: string | null;
+  created_at: string;
+  last_used_at: string;
+  expires_at: string;
+  is_current: boolean;
+}
 
 interface AccountSecurityDialogProps {
   api: RasavaApiClient;
@@ -24,9 +37,31 @@ export function AccountSecurityDialog({
 }: AccountSecurityDialogProps) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [sessions, setSessions] = useState<ActiveSessionDto[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const loadSessions = useCallback(async () => {
+    setSessionsLoading(true);
+    try {
+      const list = await api.request<ActiveSessionDto[]>('/api/v1/auth/sessions');
+      setSessions(list);
+    } catch {
+      // non-fatal inside dialog
+    } finally {
+      setSessionsLoading(false);
+    }
+  }, [api]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setErr(null);
+      setOk(null);
+      void loadSessions();
+    }
+  }, [isOpen, loadSessions]);
 
   async function handleChangePassword(e: FormEvent) {
     e.preventDefault();
@@ -43,11 +78,22 @@ export function AccountSecurityDialog({
       });
       setCurrentPassword('');
       setNewPassword('');
-      setOk('Password updated. Other sessions have been signed out.');
+      setOk('Password updated. All other devices have been signed out.');
+      await loadSessions();
     } catch (error) {
       setErr(error instanceof ApiError ? error.message : 'Failed to update password');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleRevokeSession(familyId: string) {
+    setErr(null);
+    try {
+      await api.request(`/api/v1/auth/sessions/${familyId}`, { method: 'DELETE' });
+      await loadSessions();
+    } catch (error) {
+      setErr(error instanceof ApiError ? error.message : 'Could not revoke session');
     }
   }
 
@@ -66,15 +112,54 @@ export function AccountSecurityDialog({
   }
 
   return (
-    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width={440} purpose="form">
+    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width={520} purpose="form">
       <VStack gap={4}>
         <DialogHeader
-          title="Account Security"
-          subtitle="Update your password or revoke all active browser sessions."
+          title="Account Security & Sessions"
+          subtitle="Manage active devices, change your password, or sign out everywhere."
           onOpenChange={onOpenChange}
         />
         {err && <Banner status="error" title="Error" description={err} />}
         {ok && <Banner status="success" title="Updated" description={ok} />}
+
+        <VStack gap={2}>
+          <HStack hAlign="between" vAlign="center">
+            <Text weight="semibold" size="sm">Active Browser Sessions ({sessions.length})</Text>
+            <Button label="Refresh" size="sm" variant="ghost" isLoading={sessionsLoading} clickAction={loadSessions} />
+          </HStack>
+          <VStack gap={2} style={{ maxHeight: 190, overflowY: 'auto' }}>
+            {sessions.map((s) => (
+              <Card key={s.family_id} variant="muted" padding={3}>
+                <HStack hAlign="between" vAlign="center" gap={2}>
+                  <HStack gap={2} vAlign="center">
+                    <Monitor size={16} />
+                    <VStack gap={0.5}>
+                      <HStack gap={2} vAlign="center">
+                        <Text size="sm" weight="medium">{s.device_label}</Text>
+                        {s.is_current && <Badge label="This device" variant="success" />}
+                      </HStack>
+                      <Text type="supporting" color="secondary">
+                        {s.ip_address || 'Unknown IP'} · Active {formatISTDateTime(s.last_used_at)}
+                      </Text>
+                    </VStack>
+                  </HStack>
+                  {!s.is_current && (
+                    <Button
+                      label="Revoke"
+                      size="sm"
+                      variant="ghost"
+                      icon={<Trash2 size={14} />}
+                      clickAction={() => handleRevokeSession(s.family_id)}
+                    />
+                  )}
+                </HStack>
+              </Card>
+            ))}
+          </VStack>
+        </VStack>
+
+        <Divider />
+
         <form onSubmit={handleChangePassword}>
           <FormLayout>
             <VStack gap={3}>
@@ -98,16 +183,13 @@ export function AccountSecurityDialog({
             </VStack>
           </FormLayout>
         </form>
+
         <Divider />
-        <VStack gap={2}>
-          <Text size="sm" color="secondary">
-            Signs you out from every browser and device immediately.
-          </Text>
-          <HStack hAlign="between" vAlign="center">
-            <Button label="Close" variant="secondary" onClick={() => onOpenChange(false)} />
-            <Button label="Sign Out All Devices" variant="destructive" isLoading={busy} clickAction={handleLogoutAll} />
-          </HStack>
-        </VStack>
+
+        <HStack hAlign="between" vAlign="center">
+          <Button label="Close" variant="secondary" onClick={() => onOpenChange(false)} />
+          <Button label="Sign Out All Devices" variant="destructive" isLoading={busy} clickAction={handleLogoutAll} />
+        </HStack>
       </VStack>
     </Dialog>
   );
