@@ -19,7 +19,7 @@ import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useToast } from '@astryxdesign/core/Toast';
 import { Token } from '@astryxdesign/core/Token';
-import { KeyRound, Lock, MonitorSmartphone, QrCode, Receipt, RefreshCw, ShieldCheck, Store } from 'lucide-react';
+import { CheckCircle2, Circle, KeyRound, Lock, MonitorSmartphone, QrCode, Receipt, RefreshCw, ShieldCheck, Store } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { ReceiptDialog } from '../../components/ReceiptDialog.tsx';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader.tsx';
@@ -39,6 +39,7 @@ import {
   type LicenseSummary,
   type LicenseTransactionDto,
   type OutletDto,
+  type OutletReadiness,
   type PaymentRequestDto,
   type PlanDto,
   type RasavaApiClient,
@@ -67,6 +68,7 @@ const PAY_MODE_OPTIONS = [
 export function OwnerWorkspace({
   api,
   route,
+  onNavigate,
   outlets,
   selectedOutlet,
   onOutletsReload,
@@ -78,6 +80,7 @@ export function OwnerWorkspace({
 }: {
   api: RasavaApiClient;
   route: OwnerRouteId;
+  onNavigate: (next: OwnerRouteId) => void;
   outlets: OutletDto[];
   selectedOutlet: OutletDto | null;
   onOutletsReload: () => Promise<void>;
@@ -94,6 +97,7 @@ export function OwnerWorkspace({
   const [requests, setRequests] = useState<PaymentRequestDto[]>([]);
   const [devices, setDevices] = useState<DeviceDto[]>([]);
   const [syncCodes, setSyncCodes] = useState<SyncCodeDto[]>([]);
+  const [readiness, setReadiness] = useState<OutletReadiness | null>(null);
   const [openReceipt, setOpenReceipt] = useState<ReceiptDto | null>(null);
 
   // Outlet profile edit (Trade/Address/Phone — Legal Name & existing GSTIN are Admin-only!)
@@ -131,12 +135,13 @@ export function OwnerWorkspace({
 
   const loadOutlet = useCallback(async (oid: string) => {
     try {
-      const [licRes, devRes, scRes, prRes, plRes] = await Promise.all([
+      const [licRes, devRes, scRes, prRes, plRes, rdRes] = await Promise.all([
         api.request<{ license: LicenseSummary; history: LicenseTransactionDto[] }>(`/api/v1/outlets/${oid}/license`),
         api.request<DeviceDto[]>(`/api/v1/outlets/${oid}/devices`),
         api.request<SyncCodeDto[]>(`/api/v1/outlets/${oid}/sync-codes`),
         api.request<PaymentRequestDto[]>(`/api/v1/outlets/${oid}/payment-requests`),
         api.request<PlanDto[]>('/api/v1/plans', { skipAuth: true }),
+        api.request<OutletReadiness>(`/api/v1/outlets/${oid}/readiness`),
       ]);
       setLicense(licRes.license);
       setHistory(licRes.history);
@@ -144,6 +149,7 @@ export function OwnerWorkspace({
       setSyncCodes(scRes);
       setRequests(prRes);
       setPlans(plRes);
+      setReadiness(rdRes);
       onActiveDevicesCount(devRes.filter((d) => d.status === 'ACTIVE').length);
     } catch (e) {
       toast({ type: 'error', body: e instanceof Error ? e.message : 'Failed to load outlet' });
@@ -166,6 +172,8 @@ export function OwnerWorkspace({
 
   const activeMaster = devices.find((d) => d.role === 'MASTER_PC' && d.status === 'ACTIVE') || null;
   const activeLic = license ?? selectedOutlet?.license ?? null;
+  const activeReadiness = readiness ?? selectedOutlet?.readiness ?? null;
+  const readyForSync = Boolean(activeReadiness?.ready_for_sync_code);
 
   async function handleGenerateSync(e: FormEvent) {
     e.preventDefault();
@@ -327,6 +335,108 @@ export function OwnerWorkspace({
     { key: 'status', header: 'Status', width: pixel(120), renderCell: (r) => <PaymentRequestBadge status={r.status} /> },
   ];
 
+  const renderReadinessCard = () => {
+    if (!activeReadiness) return null;
+    const steps: Array<{
+      done: boolean;
+      optional?: boolean;
+      label: string;
+      detail: string;
+      cta: string;
+      target: OwnerRouteId;
+    }> = [
+      {
+        done: activeReadiness.license_active,
+        label: 'Activate Outlet License',
+        detail: activeReadiness.license_active
+          ? `${activeLic.plan_name || 'Active plan'} · ${activeLic.days_remaining}d left`
+          : 'Submit payment UTR to activate POS billing.',
+        cta: 'License',
+        target: 'owner-license',
+      },
+      {
+        done: activeReadiness.active_staff_count > 0,
+        label: 'Add at least 1 Staff User (PIN / Password)',
+        detail:
+          activeReadiness.active_staff_count > 0
+            ? `${activeReadiness.active_staff_count} active staff assigned`
+            : 'Required so staff can sign in to the POS terminal.',
+        cta: 'Staff & PINs',
+        target: 'owner-staff',
+      },
+      {
+        done: activeReadiness.active_menu_items_count > 0,
+        optional: true,
+        label: 'Add Menu Items',
+        detail:
+          activeReadiness.active_menu_items_count > 0
+            ? `${activeReadiness.active_menu_items_count} active dish(es) ready`
+            : 'Optional before pairing — can also be added or imported right after.',
+        cta: 'Menu',
+        target: 'owner-menu',
+      },
+      {
+        done: activeReadiness.active_tables_count > 0,
+        optional: true,
+        label: 'Configure Floor Areas & Dining Tables',
+        detail:
+          activeReadiness.active_tables_count > 0
+            ? `${activeReadiness.active_tables_count} table(s) configured`
+            : 'Optional for takeaway / QSR outlets.',
+        cta: 'Floorplan',
+        target: 'owner-floorplan',
+      },
+    ];
+
+    return (
+      <Card padding={4}>
+        <VStack gap={3}>
+          <HStack justify="between" vAlign="center" wrap="wrap" gap={2}>
+            <VStack gap={0.5}>
+              <Heading level={5}>POS Setup Checklist</Heading>
+              <Text size="sm" color="secondary">
+                {readyForSync
+                  ? 'All required steps are complete. You can generate a Master Station Sync Code.'
+                  : 'Complete the required steps below before generating a Master Station Sync Code.'}
+              </Text>
+            </VStack>
+            <Token
+              label={readyForSync ? 'Ready to Pair' : 'Setup Required'}
+              color={readyForSync ? 'green' : 'yellow'}
+              size="sm"
+            />
+          </HStack>
+          <VStack gap={2} width="100%">
+            {steps.map((s) => (
+              <HStack key={s.label} justify="between" vAlign="center" width="100%" gap={2}>
+                <HStack gap={2} vAlign="center">
+                  <Icon
+                    icon={s.done ? CheckCircle2 : Circle}
+                    size="sm"
+                    color={s.done ? 'accent' : 'secondary'}
+                  />
+                  <VStack gap={0}>
+                    <HStack gap={1.5} vAlign="center">
+                      <Text size="sm" weight={s.done ? 'medium' : 'semibold'}>{s.label}</Text>
+                      {s.optional && <Token label="Optional" color="gray" size="sm" />}
+                    </HStack>
+                    <Text type="supporting" size="xsm" color="secondary">{s.detail}</Text>
+                  </VStack>
+                </HStack>
+                <Button
+                  label={s.done ? `View ${s.cta}` : `Set up ${s.cta}`}
+                  size="sm"
+                  variant={s.done || s.optional ? 'ghost' : 'secondary'}
+                  onClick={() => onNavigate(s.target)}
+                />
+              </HStack>
+            ))}
+          </VStack>
+        </VStack>
+      </Card>
+    );
+  };
+
   return (
     <>
     <Layout
@@ -360,6 +470,7 @@ export function OwnerWorkspace({
                   endContent={<Button label="Submit Payment UTR" size="sm" variant="secondary" onClick={() => setShowPayReq(true)} />}
                 />
               )}
+              {(!readyForSync || !activeMaster) && renderReadinessCard()}
             </VStack>
           )}
 
@@ -408,13 +519,14 @@ export function OwnerWorkspace({
                   label={activeMaster ? 'Transfer Master Station' : 'Generate Sync Code'}
                   variant="primary"
                   icon={<Icon icon={QrCode} size="sm" />}
-                  isDisabled={!activeLic.allows_pos_access}
+                  isDisabled={!readyForSync}
                   onClick={() => {
                     setCreatedSync(null);
                     setShowSyncModal(true);
                   }}
                 />
               </HStack>
+              {!readyForSync && renderReadinessCard()}
               {devices.length === 0 ? (
                 <EmptyState title="No Master Station paired" description="Generate a Sync Code and enter it on Rasava Orbit." icon={<Icon icon={MonitorSmartphone} size="lg" />} />
               ) : (

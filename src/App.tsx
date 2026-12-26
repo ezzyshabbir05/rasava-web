@@ -155,7 +155,7 @@ export default function App() {
           navigate('owner-devices');
           setShowSyncModal(true);
         }}
-        canGenerateSync={Boolean(selectedOutlet?.license.allows_pos_access)}
+        canGenerateSync={Boolean(selectedOutlet?.readiness?.ready_for_sync_code)}
       >
         {isAdmin ? (
           <AdminWorkspace
@@ -168,6 +168,7 @@ export default function App() {
           <OwnerWorkspace
             api={api}
             route={(route.startsWith('owner-') ? route : 'owner-overview') as OwnerRouteId}
+            onNavigate={(next) => navigate(next)}
             outlets={outlets}
             selectedOutlet={selectedOutlet}
             onOutletsReload={loadOwnerOutlets}

@@ -69,6 +69,15 @@ export interface LicenseSummary {
   admin_notes: string | null;
 }
 
+export interface OutletReadiness {
+  license_active: boolean;
+  active_staff_count: number;
+  active_menu_items_count: number;
+  active_tables_count: number;
+  missing_requirements: string[];
+  ready_for_sync_code: boolean;
+}
+
 export interface OutletDto {
   id: string;
   tenant_id: string;
@@ -92,6 +101,7 @@ export interface OutletDto {
   is_active: boolean;
   active_devices_count: number;
   license: LicenseSummary;
+  readiness?: OutletReadiness;
   created_at: string;
 }
 
@@ -258,6 +268,7 @@ export interface AdminOutletListItem {
   phone: string;
   active_devices_count: number;
   license: LicenseSummary;
+  readiness?: OutletReadiness;
   created_at: string;
 }
 
