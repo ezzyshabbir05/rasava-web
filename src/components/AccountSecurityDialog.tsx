@@ -3,13 +3,14 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Divider } from '@astryxdesign/core/Divider';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
-import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Icon } from '@astryxdesign/core/Icon';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Monitor, Trash2 } from 'lucide-react';
+import { FormDialog } from './ui/FormDialog.tsx';
 import { ApiError, formatISTDateTime, type RasavaApiClient } from '../lib/index.ts';
 
 interface ActiveSessionDto {
@@ -112,27 +113,41 @@ export function AccountSecurityDialog({
   }
 
   return (
-    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width={520} purpose="form">
-      <VStack gap={4}>
-        <DialogHeader
-          title="Account Security & Sessions"
-          subtitle="Manage active devices, change your password, or sign out everywhere."
-          onOpenChange={onOpenChange}
-        />
-        {err && <Banner status="error" title="Error" description={err} />}
+    <FormDialog
+      isOpen={isOpen}
+      onClose={() => onOpenChange(false)}
+      title="Account Security & Sessions"
+      subtitle="Manage active devices, change your password, or sign out everywhere."
+      width={520}
+      purpose="info"
+      errorMessage={err}
+      onDismissError={() => setErr(null)}
+      footer={
+        <HStack justify="between" vAlign="center" width="100%">
+          <Button label="Close" variant="ghost" onClick={() => onOpenChange(false)} />
+          <Button
+            label="Sign Out All Devices"
+            variant="destructive"
+            isLoading={busy}
+            clickAction={handleLogoutAll}
+          />
+        </HStack>
+      }
+    >
+      <VStack gap={4} width="100%">
         {ok && <Banner status="success" title="Updated" description={ok} />}
 
-        <VStack gap={2}>
-          <HStack hAlign="between" vAlign="center">
+        <VStack gap={2} width="100%">
+          <HStack justify="between" vAlign="center" width="100%">
             <Text weight="semibold" size="sm">Active Browser Sessions ({sessions.length})</Text>
             <Button label="Refresh" size="sm" variant="ghost" isLoading={sessionsLoading} clickAction={loadSessions} />
           </HStack>
-          <VStack gap={2} style={{ maxHeight: 190, overflowY: 'auto' }}>
+          <VStack gap={2} width="100%" style={{ maxHeight: 190, overflowY: 'auto' }}>
             {sessions.map((s) => (
               <Card key={s.family_id} variant="muted" padding={3}>
-                <HStack hAlign="between" vAlign="center" gap={2}>
+                <HStack justify="between" vAlign="center" gap={2} width="100%">
                   <HStack gap={2} vAlign="center">
-                    <Monitor size={16} />
+                    <Icon icon={Monitor} size="sm" color="secondary" />
                     <VStack gap={0.5}>
                       <HStack gap={2} vAlign="center">
                         <Text size="sm" weight="medium">{s.device_label}</Text>
@@ -148,7 +163,7 @@ export function AccountSecurityDialog({
                       label="Revoke"
                       size="sm"
                       variant="ghost"
-                      icon={<Trash2 size={14} />}
+                      icon={<Icon icon={Trash2} size="sm" />}
                       clickAction={() => handleRevokeSession(s.family_id)}
                     />
                   )}
@@ -160,9 +175,9 @@ export function AccountSecurityDialog({
 
         <Divider />
 
-        <form onSubmit={handleChangePassword}>
+        <form onSubmit={handleChangePassword} style={{ width: '100%' }}>
           <FormLayout>
-            <VStack gap={3}>
+            <VStack gap={3} width="100%">
               <TextInput
                 label="Current Password"
                 type="password"
@@ -177,20 +192,13 @@ export function AccountSecurityDialog({
                 value={newPassword}
                 onChange={setNewPassword}
               />
-              <HStack hAlign="end">
+              <HStack justify="end" width="100%">
                 <Button type="submit" label="Update Password" variant="primary" isLoading={busy} />
               </HStack>
             </VStack>
           </FormLayout>
         </form>
-
-        <Divider />
-
-        <HStack hAlign="between" vAlign="center">
-          <Button label="Close" variant="secondary" onClick={() => onOpenChange(false)} />
-          <Button label="Sign Out All Devices" variant="destructive" isLoading={busy} clickAction={handleLogoutAll} />
-        </HStack>
       </VStack>
-    </Dialog>
+    </FormDialog>
   );
 }

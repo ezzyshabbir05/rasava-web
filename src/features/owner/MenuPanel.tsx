@@ -1,25 +1,27 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Divider } from '@astryxdesign/core/Divider';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Icon } from '@astryxdesign/core/Icon';
+import { IconButton } from '@astryxdesign/core/IconButton';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Section } from '@astryxdesign/core/Section';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Switch } from '@astryxdesign/core/Switch';
-import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table';
+import { paginateData, pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useToast } from '@astryxdesign/core/Toast';
 import { Token } from '@astryxdesign/core/Token';
-import { BookOpenText, Edit3, Plus, Send, Trash2 } from 'lucide-react';
+import { BookOpenText, Edit3, Plus, Search, Send, Trash2 } from 'lucide-react';
+import { FormDialog } from '../../components/ui/FormDialog.tsx';
+import { TablePagination } from '../../components/ui/TablePagination.tsx';
 import {
   ApiError,
   formatINR,
@@ -56,6 +58,8 @@ export function MenuPanel({ api, outletId }: { api: RasavaApiClient; outletId: s
   const [selectedCat, setSelectedCat] = useState<string>('all');
   const [stockFilter, setStockFilter] = useState<'all' | 'in' | 'out'>('all');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [busy, setBusy] = useState(false);
 
   // Category modal
@@ -124,6 +128,12 @@ export function MenuPanel({ api, outletId }: { api: RasavaApiClient; outletId: s
       );
     });
   }, [bundle.items, search, selectedCat, stockFilter]);
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filteredItems.length / pageSize)));
+  const pagedItems = useMemo(
+    () => paginateData(filteredItems, safePage, pageSize),
+    [filteredItems, safePage, pageSize],
+  );
 
   function openNewCategory() {
     setEditingCat(null);
@@ -225,8 +235,7 @@ export function MenuPanel({ api, outletId }: { api: RasavaApiClient; outletId: s
     );
   }
 
-  async function handleSaveCategory(e: FormEvent) {
-    e.preventDefault();
+  async function handleSaveCategory() {
     setBusy(true);
     try {
       const body = JSON.stringify({ name: catName.trim(), display_order: catOrder, is_active: true });
@@ -247,8 +256,7 @@ export function MenuPanel({ api, outletId }: { api: RasavaApiClient; outletId: s
     }
   }
 
-  async function handleSaveItem(e: FormEvent) {
-    e.preventDefault();
+  async function handleSaveItem() {
     setBusy(true);
     try {
       const sanitizedModifiers = itemModifiers
@@ -293,8 +301,7 @@ export function MenuPanel({ api, outletId }: { api: RasavaApiClient; outletId: s
     }
   }
 
-  async function handleSaveOverrides(e: FormEvent) {
-    e.preventDefault();
+  async function handleSaveOverrides() {
     if (!overrideItem) return;
     setBusy(true);
     try {
@@ -423,12 +430,13 @@ export function MenuPanel({ api, outletId }: { api: RasavaApiClient; outletId: s
       key: 'id',
       header: 'Actions',
       width: pixel(210),
+      align: 'end',
       renderCell: (i) => (
-        <HStack gap={1}>
+        <HStack gap={1} justify="end" vAlign="center">
           <Button label="Edit" size="sm" variant="ghost" icon={<Icon icon={Edit3} size="sm" />} onClick={() => openEditItem(i)} />
           <Button label="Overrides" size="sm" variant="secondary" onClick={() => openOverride(i)} />
-          <Button
-            label=""
+          <IconButton
+            label={`Delete ${i.name}`}
             size="sm"
             variant="ghost"
             icon={<Icon icon={Trash2} size="sm" />}
@@ -441,46 +449,47 @@ export function MenuPanel({ api, outletId }: { api: RasavaApiClient; outletId: s
 
   return (
     <VStack gap={4}>
-      <Section variant="section" padding={4}>
-        <HStack justify="between" vAlign="center" wrap="wrap" gap={3}>
-          <VStack gap={0.5}>
-            <Heading level={4}>Master Menu Catalog ({bundle.items.length} items)</Heading>
-            <Text size="sm" color="secondary">
-              Changes push in real time over SSE to every linked Master Station.
-            </Text>
-          </VStack>
-          <HStack gap={2} wrap="wrap">
-            <Button
-              label="Push to All Outlets"
-              variant="secondary"
-              size="sm"
-              icon={<Icon icon={Send} size="sm" />}
-              clickAction={async () => {
-                const res = await api.request<{ pushed_outlets: number }>('/api/v1/catalog/bulk-push', {
-                  method: 'POST',
-                  body: '{}',
-                });
-                toast({ type: 'info', body: `Pushed menu to ${res.pushed_outlets} outlet(s).` });
-              }}
-            />
-            <Button
-              label="Add Category"
-              variant="secondary"
-              size="sm"
-              icon={<Icon icon={Plus} size="sm" />}
-              onClick={openNewCategory}
-            />
-            <Button
-              label="Add Dish"
-              variant="primary"
-              size="sm"
-              icon={<Icon icon={Plus} size="sm" />}
-              isDisabled={bundle.categories.length === 0}
-              onClick={openNewItem}
-            />
+      <HStack justify="between" vAlign="center" wrap="wrap" gap={3} width="100%">
+        <VStack gap={0.5}>
+          <HStack gap={2} vAlign="center">
+            <Heading level={4}>Master Menu Catalog</Heading>
+            <Badge label={`${bundle.items.length} items`} variant="neutral" />
           </HStack>
+          <Text size="sm" color="secondary">
+            Changes push in real time over SSE to every linked Master Station.
+          </Text>
+        </VStack>
+        <HStack gap={2} wrap="wrap">
+          <Button
+            label="Push to All Outlets"
+            variant="secondary"
+            size="sm"
+            icon={<Icon icon={Send} size="sm" />}
+            clickAction={async () => {
+              const res = await api.request<{ pushed_outlets: number }>('/api/v1/catalog/bulk-push', {
+                method: 'POST',
+                body: '{}',
+              });
+              toast({ type: 'info', body: `Pushed menu to ${res.pushed_outlets} outlet(s).` });
+            }}
+          />
+          <Button
+            label="Add Category"
+            variant="secondary"
+            size="sm"
+            icon={<Icon icon={Plus} size="sm" />}
+            onClick={openNewCategory}
+          />
+          <Button
+            label="Add Dish"
+            variant="primary"
+            size="sm"
+            icon={<Icon icon={Plus} size="sm" />}
+            isDisabled={bundle.categories.length === 0}
+            onClick={openNewItem}
+          />
         </HStack>
-      </Section>
+      </HStack>
 
       {bundle.categories.length > 0 && (
         <Section variant="section" padding={4}>
@@ -489,22 +498,25 @@ export function MenuPanel({ api, outletId }: { api: RasavaApiClient; outletId: s
             <HStack gap={2} wrap="wrap">
               {bundle.categories.map((cat) => (
                 <Card key={cat.id} variant="muted" padding={2}>
-                  <HStack gap={1.5} vAlign="center">
+                  <HStack gap={1} vAlign="center">
                     <Button
                       label={cat.name}
                       size="sm"
                       variant={selectedCat === cat.id ? 'primary' : 'ghost'}
-                      onClick={() => setSelectedCat(selectedCat === cat.id ? 'all' : cat.id)}
+                      onClick={() => {
+                        setSelectedCat(selectedCat === cat.id ? 'all' : cat.id);
+                        setPage(1);
+                      }}
                     />
-                    <Button
-                      label=""
+                    <IconButton
+                      label={`Edit ${cat.name}`}
                       size="sm"
                       variant="ghost"
                       icon={<Icon icon={Edit3} size="sm" />}
                       onClick={() => openEditCategory(cat)}
                     />
-                    <Button
-                      label=""
+                    <IconButton
+                      label={`Delete ${cat.name}`}
                       size="sm"
                       variant="ghost"
                       icon={<Icon icon={Trash2} size="sm" />}
@@ -518,26 +530,52 @@ export function MenuPanel({ api, outletId }: { api: RasavaApiClient; outletId: s
         </Section>
       )}
 
-      <Grid columns={{ minWidth: 200, max: 3, repeat: 'fit' }} gap={3}>
-        <TextInput label="Search" placeholder="Dish name or #code" value={search} onChange={setSearch} />
-        <Selector
-          label="Category"
-          options={[
-            { value: 'all', label: `All Categories (${bundle.categories.length})` },
-            ...bundle.categories.map((c) => ({ value: c.id, label: c.name })),
-          ]}
-          value={selectedCat}
-          onChange={(v) => setSelectedCat(v || 'all')}
-        />
-        <VStack gap={1}>
-          <Text size="sm" weight="medium">Availability</Text>
-          <SegmentedControl label="Stock filter" value={stockFilter} onChange={(v) => setStockFilter(v as 'all' | 'in' | 'out')}>
-            <SegmentedControlItem label="All" value="all" />
-            <SegmentedControlItem label="In Stock" value="in" />
-            <SegmentedControlItem label="86'd" value="out" />
-          </SegmentedControl>
-        </VStack>
-      </Grid>
+      <HStack justify="between" vAlign="center" wrap="wrap" gap={3} width="100%">
+        <SegmentedControl
+          label="Stock filter"
+          size="sm"
+          value={stockFilter}
+          onChange={(v) => {
+            setStockFilter(v as 'all' | 'in' | 'out');
+            setPage(1);
+          }}
+        >
+          <SegmentedControlItem label="All" value="all" />
+          <SegmentedControlItem label="In Stock" value="in" />
+          <SegmentedControlItem label="86'd" value="out" />
+        </SegmentedControl>
+        <HStack gap={2} wrap="wrap" vAlign="center">
+          <Selector
+            label="Category"
+            isLabelHidden
+            size="sm"
+            options={[
+              { value: 'all', label: `All Categories (${bundle.categories.length})` },
+              ...bundle.categories.map((c) => ({ value: c.id, label: c.name })),
+            ]}
+            value={selectedCat}
+            onChange={(v) => {
+              setSelectedCat(v || 'all');
+              setPage(1);
+            }}
+          />
+          <TextInput
+            label="Search dishes"
+            isLabelHidden
+            type="search"
+            size="sm"
+            startIcon={Search}
+            hasClear
+            width={220}
+            placeholder="Dish name or #code"
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
+              setPage(1);
+            }}
+          />
+        </HStack>
+      </HStack>
 
       {bundle.categories.length === 0 ? (
         <EmptyState
@@ -547,230 +585,239 @@ export function MenuPanel({ api, outletId }: { api: RasavaApiClient; outletId: s
           actions={<Button label="Create First Category" variant="primary" onClick={openNewCategory} />}
         />
       ) : (
-        <Section variant="section" padding={4}>
-          <Table<OutletMergedMenuItemDto> data={filteredItems} columns={columns} idKey="id" hasHover />
+        <Section variant="section" padding={0}>
+          <Table<OutletMergedMenuItemDto> data={pagedItems} columns={columns} idKey="id" hasHover />
+          <TablePagination
+            page={safePage}
+            pageSize={pageSize}
+            totalItems={filteredItems.length}
+            onPageChange={setPage}
+            onPageSizeChange={(n) => {
+              setPageSize(n);
+              setPage(1);
+            }}
+          />
         </Section>
       )}
 
       {/* Category Modal */}
-      <Dialog isOpen={catOpen} onOpenChange={setCatOpen} width={400} purpose="form">
-        <form onSubmit={handleSaveCategory}>
-          <FormLayout>
-            <VStack gap={3}>
-              <DialogHeader title={editingCat ? 'Edit Category' : 'Add Category'} onOpenChange={setCatOpen} />
-              <TextInput label="Category Name" isRequired value={catName} onChange={setCatName} placeholder="Starters" />
-              <NumberInput label="Display Order" value={catOrder} onChange={(v) => setCatOrder(v ?? 1)} min={0} max={999} />
-              <HStack justify="end" gap={2}>
-                <Button label="Cancel" variant="secondary" onClick={() => setCatOpen(false)} />
-                <Button type="submit" label="Save" variant="primary" isLoading={busy} />
-              </HStack>
-            </VStack>
-          </FormLayout>
-        </form>
-      </Dialog>
+      <FormDialog
+        isOpen={catOpen}
+        onClose={() => setCatOpen(false)}
+        title={editingCat ? 'Edit Category' : 'Add Category'}
+        width={400}
+        submitLabel="Save"
+        isSubmitting={busy}
+        onSubmit={() => void handleSaveCategory()}
+      >
+        <FormLayout>
+          <VStack gap={3} width="100%">
+            <TextInput label="Category Name" isRequired value={catName} onChange={setCatName} placeholder="Starters" />
+            <NumberInput label="Display Order" value={catOrder} onChange={(v) => setCatOrder(v ?? 1)} min={0} max={999} />
+          </VStack>
+        </FormLayout>
+      </FormDialog>
 
       {/* Item Modal */}
-      <Dialog isOpen={itemOpen} onOpenChange={setItemOpen} width={640} purpose="form">
-        <form onSubmit={handleSaveItem}>
-          <FormLayout>
-            <VStack gap={3}>
-              <DialogHeader title={editingItem ? 'Edit Menu Item' : 'Add Menu Item'} onOpenChange={setItemOpen} />
-              <Grid columns={{ minWidth: 200, max: 2, repeat: 'fit' }} gap={3}>
-                <Selector
-                  label="Category"
-                  options={bundle.categories.map((c) => ({ value: c.id, label: c.name }))}
-                  value={itemCatId}
-                  onChange={(v) => v && setItemCatId(v)}
-                />
-                <Selector label="Dietary Type" options={DIETARY_OPTIONS} value={itemDietary} onChange={(v) => v && setItemDietary(v)} />
-                <TextInput label="Dish Name" isRequired value={itemName} onChange={setItemName} placeholder="Paneer Tikka" />
-                <TextInput label="Short Code (e.g. 101)" isOptional value={itemCode} onChange={setItemCode} />
-                <TextInput label="Base Price (₹)" isRequired value={itemPriceRs} onChange={setItemPriceRs} placeholder="0.00" />
-                <TextInput label="Container Charge (₹)" isOptional value={itemContainerRs} onChange={setItemContainerRs} placeholder="0.00" />
-                <TextInput label="Kitchen Station" value={itemStation} onChange={setItemStation} placeholder="KITCHEN / TANDOOR / BAR" />
-                <TextInput label="HSN / SAC Code" isOptional value={itemHsn} onChange={setItemHsn} />
-              </Grid>
+      <FormDialog
+        isOpen={itemOpen}
+        onClose={() => setItemOpen(false)}
+        title={editingItem ? 'Edit Menu Item' : 'Add Menu Item'}
+        width={640}
+        submitLabel="Save Dish"
+        isSubmitting={busy}
+        onSubmit={() => void handleSaveItem()}
+      >
+        <FormLayout>
+          <VStack gap={3} width="100%">
+            <Grid columns={{ minWidth: 200, max: 2, repeat: 'fit' }} gap={3}>
               <Selector
-                label="Tax Group"
-                options={[
-                  { value: '', label: 'None / Default' },
-                  ...taxGroups.map((t) => ({ value: t.id, label: `${t.name} (${t.tax_regime})` })),
-                ]}
-                value={itemTaxId}
-                onChange={(v) => setItemTaxId(v || '')}
+                label="Category"
+                options={bundle.categories.map((c) => ({ value: c.id, label: c.name }))}
+                value={itemCatId}
+                onChange={(v) => v && setItemCatId(v)}
               />
-              <Divider />
-              <HStack justify="between" vAlign="center">
-                <Text weight="semibold" size="sm">Variations / Add-on Groups ({itemModifiers.length})</Text>
-                <Button
-                  label="Add Group"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
-                    setItemModifiers([
-                      ...itemModifiers,
-                      { name: 'Portion Size', min_select: 0, max_select: 1, options: [{ name: 'Regular', price_delta_minor: 0 }] },
-                    ])
-                  }
-                />
-              </HStack>
-              {itemModifiers.map((g, gi) => (
-                <Card key={gi} variant="muted" padding={3}>
-                  <VStack gap={2}>
-                    <HStack justify="between" vAlign="end" gap={2} wrap="wrap">
-                      <TextInput
-                        label="Group Name"
-                        value={g.name}
-                        onChange={(v) => updateModifierGroup(gi, { name: v })}
-                      />
-                      <NumberInput
-                        label="Min"
-                        value={g.min_select}
-                        onChange={(v) => updateModifierGroup(gi, { min_select: Math.max(0, v ?? 0) })}
-                        min={0}
-                        max={20}
-                      />
-                      <NumberInput
-                        label="Max"
-                        value={g.max_select}
-                        onChange={(v) => updateModifierGroup(gi, { max_select: Math.max(1, v ?? 1) })}
-                        min={1}
-                        max={20}
-                      />
-                      <Button
-                        label="Remove Group"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setItemModifiers(itemModifiers.filter((_, idx) => idx !== gi))}
-                      />
-                    </HStack>
-                    <VStack gap={1.5}>
-                      {g.options.map((opt, oi) => (
-                        <HStack key={oi} gap={2} vAlign="end" wrap="wrap">
-                          <TextInput
-                            label={`Option ${oi + 1}`}
-                            placeholder="Half / Full / Extra Cheese"
-                            value={opt.name}
-                            onChange={(v) => updateModifierOption(gi, oi, v, (opt.price_delta_minor / 100).toFixed(2))}
-                          />
-                          <TextInput
-                            label="Price Δ (₹)"
-                            placeholder="0.00"
-                            value={(opt.price_delta_minor / 100).toFixed(2)}
-                            onChange={(v) => updateModifierOption(gi, oi, opt.name, v)}
-                          />
-                          <Button
-                            label=""
-                            size="sm"
-                            variant="ghost"
-                            icon={<Icon icon={Trash2} size="sm" />}
-                            onClick={() => removeModifierOption(gi, oi)}
-                          />
-                        </HStack>
-                      ))}
-                      <HStack justify="start">
-                        <Button
-                          label="Add Option"
+              <Selector label="Dietary Type" options={DIETARY_OPTIONS} value={itemDietary} onChange={(v) => v && setItemDietary(v)} />
+              <TextInput label="Dish Name" isRequired value={itemName} onChange={setItemName} placeholder="Paneer Tikka" />
+              <TextInput label="Short Code (e.g. 101)" isOptional value={itemCode} onChange={setItemCode} />
+              <TextInput label="Base Price (₹)" isRequired value={itemPriceRs} onChange={setItemPriceRs} placeholder="0.00" />
+              <TextInput label="Container Charge (₹)" isOptional value={itemContainerRs} onChange={setItemContainerRs} placeholder="0.00" />
+              <TextInput label="Kitchen Station" value={itemStation} onChange={setItemStation} placeholder="KITCHEN / TANDOOR / BAR" />
+              <TextInput label="HSN / SAC Code" isOptional value={itemHsn} onChange={setItemHsn} />
+            </Grid>
+            <Selector
+              label="Tax Group"
+              options={[
+                { value: '', label: 'None / Default' },
+                ...taxGroups.map((t) => ({ value: t.id, label: `${t.name} (${t.tax_regime})` })),
+              ]}
+              value={itemTaxId}
+              onChange={(v) => setItemTaxId(v || '')}
+            />
+            <Divider />
+            <HStack justify="between" vAlign="center" width="100%">
+              <Text weight="semibold" size="sm">Variations / Add-on Groups ({itemModifiers.length})</Text>
+              <Button
+                label="Add Group"
+                size="sm"
+                variant="secondary"
+                onClick={() =>
+                  setItemModifiers([
+                    ...itemModifiers,
+                    { name: 'Portion Size', min_select: 0, max_select: 1, options: [{ name: 'Regular', price_delta_minor: 0 }] },
+                  ])
+                }
+              />
+            </HStack>
+            {itemModifiers.map((g, gi) => (
+              <Card key={gi} variant="muted" padding={3}>
+                <VStack gap={2}>
+                  <HStack justify="between" vAlign="end" gap={2} wrap="wrap">
+                    <TextInput
+                      label="Group Name"
+                      value={g.name}
+                      onChange={(v) => updateModifierGroup(gi, { name: v })}
+                    />
+                    <NumberInput
+                      label="Min"
+                      value={g.min_select}
+                      onChange={(v) => updateModifierGroup(gi, { min_select: Math.max(0, v ?? 0) })}
+                      min={0}
+                      max={20}
+                    />
+                    <NumberInput
+                      label="Max"
+                      value={g.max_select}
+                      onChange={(v) => updateModifierGroup(gi, { max_select: Math.max(1, v ?? 1) })}
+                      min={1}
+                      max={20}
+                    />
+                    <Button
+                      label="Remove Group"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setItemModifiers(itemModifiers.filter((_, idx) => idx !== gi))}
+                    />
+                  </HStack>
+                  <VStack gap={1.5}>
+                    {g.options.map((opt, oi) => (
+                      <HStack key={oi} gap={2} vAlign="end" wrap="wrap">
+                        <TextInput
+                          label={`Option ${oi + 1}`}
+                          placeholder="Half / Full / Extra Cheese"
+                          value={opt.name}
+                          onChange={(v) => updateModifierOption(gi, oi, v, (opt.price_delta_minor / 100).toFixed(2))}
+                        />
+                        <TextInput
+                          label="Price Δ (₹)"
+                          placeholder="0.00"
+                          value={(opt.price_delta_minor / 100).toFixed(2)}
+                          onChange={(v) => updateModifierOption(gi, oi, opt.name, v)}
+                        />
+                        <IconButton
+                          label={`Remove option ${oi + 1}`}
                           size="sm"
-                          variant="secondary"
-                          icon={<Icon icon={Plus} size="sm" />}
-                          onClick={() => addModifierOption(gi)}
+                          variant="ghost"
+                          icon={<Icon icon={Trash2} size="sm" />}
+                          onClick={() => removeModifierOption(gi, oi)}
                         />
                       </HStack>
-                    </VStack>
+                    ))}
+                    <HStack justify="start">
+                      <Button
+                        label="Add Option"
+                        size="sm"
+                        variant="secondary"
+                        icon={<Icon icon={Plus} size="sm" />}
+                        onClick={() => addModifierOption(gi)}
+                      />
+                    </HStack>
                   </VStack>
-                </Card>
-              ))}
-              <HStack justify="end" gap={2}>
-                <Button label="Cancel" variant="secondary" onClick={() => setItemOpen(false)} />
-                <Button type="submit" label="Save Dish" variant="primary" isLoading={busy} />
-              </HStack>
-            </VStack>
-          </FormLayout>
-        </form>
-      </Dialog>
+                </VStack>
+              </Card>
+            ))}
+          </VStack>
+        </FormLayout>
+      </FormDialog>
 
       {/* Outlet Override, Area & Channel Pricing Modal */}
-      <Dialog isOpen={Boolean(overrideItem)} onOpenChange={(o) => !o && setOverrideItem(null)} width={520} purpose="form">
-        <form onSubmit={handleSaveOverrides}>
-          <FormLayout>
-            <VStack gap={3}>
-              <DialogHeader
-                title={`Outlet Overrides — ${overrideItem?.name || ''}`}
-                subtitle="Leave fields blank to clear override and inherit the Master Menu default."
-                onOpenChange={(o) => !o && setOverrideItem(null)}
-              />
-              <TextInput label="Custom Outlet Price (₹)" isOptional value={ovPriceRs} onChange={setOvPriceRs} placeholder="Inherit master price" />
-              <Selector
-                label="Tax Group Override"
-                options={[
-                  { value: '', label: 'Inherit Master Tax Group' },
-                  ...taxGroups.map((t) => ({ value: t.id, label: `${t.name} (${t.tax_regime})` })),
-                ]}
-                value={ovTaxId}
-                onChange={(v) => setOvTaxId(v || '')}
-              />
-              <TextInput label="Kitchen Station Override" isOptional value={ovStation} onChange={setOvStation} placeholder="Inherit master station" />
-              <Switch label="Available in Stock (uncheck to 86)" value={ovAvailable} onChange={setOvAvailable} />
-              {sections.length > 0 && (
-                <>
-                  <Divider />
-                  <Text weight="semibold" size="sm">Area / Section Price Overrides (₹)</Text>
-                  <Grid columns={{ minWidth: 160, max: 2, repeat: 'fit' }} gap={2}>
-                    {sections.map((s) => (
-                      <TextInput
-                        key={s.id}
-                        label={s.name}
-                        isOptional
-                        value={sectionPrices[s.id] || ''}
-                        onChange={(v) => setSectionPrices({ ...sectionPrices, [s.id]: v })}
-                        placeholder="Default"
-                      />
-                    ))}
-                  </Grid>
-                </>
-              )}
-              <Divider />
-              <Text weight="semibold" size="sm">Channel Price Overrides (₹)</Text>
-              <Grid columns={{ minWidth: 160, max: 2, repeat: 'fit' }} gap={2}>
-                {OVERRIDE_CHANNELS.map((ch) => (
-                  <TextInput
-                    key={ch.code}
-                    label={ch.label}
-                    isOptional
-                    value={channelPrices[ch.code] || ''}
-                    onChange={(v) => setChannelPrices({ ...channelPrices, [ch.code]: v })}
-                    placeholder="Default"
-                  />
-                ))}
-              </Grid>
-              <HStack justify="end" gap={2}>
-                <Button label="Cancel" variant="secondary" onClick={() => setOverrideItem(null)} />
-                <Button type="submit" label="Save Overrides" variant="primary" isLoading={busy} />
-              </HStack>
-            </VStack>
-          </FormLayout>
-        </form>
-      </Dialog>
+      <FormDialog
+        isOpen={Boolean(overrideItem)}
+        onClose={() => setOverrideItem(null)}
+        title={`Outlet Overrides — ${overrideItem?.name || ''}`}
+        subtitle="Leave fields blank to clear override and inherit the Master Menu default."
+        width={520}
+        submitLabel="Save Overrides"
+        isSubmitting={busy}
+        onSubmit={() => void handleSaveOverrides()}
+      >
+        <FormLayout>
+          <VStack gap={3} width="100%">
+            <TextInput label="Custom Outlet Price (₹)" isOptional value={ovPriceRs} onChange={setOvPriceRs} placeholder="Inherit master price" />
+            <Selector
+              label="Tax Group Override"
+              options={[
+                { value: '', label: 'Inherit Master Tax Group' },
+                ...taxGroups.map((t) => ({ value: t.id, label: `${t.name} (${t.tax_regime})` })),
+              ]}
+              value={ovTaxId}
+              onChange={(v) => setOvTaxId(v || '')}
+            />
+            <TextInput label="Kitchen Station Override" isOptional value={ovStation} onChange={setOvStation} placeholder="Inherit master station" />
+            <Switch label="Available in Stock (uncheck to 86)" value={ovAvailable} onChange={setOvAvailable} />
+            {sections.length > 0 && (
+              <>
+                <Divider />
+                <Text weight="semibold" size="sm">Area / Section Price Overrides (₹)</Text>
+                <Grid columns={{ minWidth: 160, max: 2, repeat: 'fit' }} gap={2}>
+                  {sections.map((s) => (
+                    <TextInput
+                      key={s.id}
+                      label={s.name}
+                      isOptional
+                      value={sectionPrices[s.id] || ''}
+                      onChange={(v) => setSectionPrices({ ...sectionPrices, [s.id]: v })}
+                      placeholder="Default"
+                    />
+                  ))}
+                </Grid>
+              </>
+            )}
+            <Divider />
+            <Text weight="semibold" size="sm">Channel Price Overrides (₹)</Text>
+            <Grid columns={{ minWidth: 160, max: 2, repeat: 'fit' }} gap={2}>
+              {OVERRIDE_CHANNELS.map((ch) => (
+                <TextInput
+                  key={ch.code}
+                  label={ch.label}
+                  isOptional
+                  value={channelPrices[ch.code] || ''}
+                  onChange={(v) => setChannelPrices({ ...channelPrices, [ch.code]: v })}
+                  placeholder="Default"
+                />
+              ))}
+            </Grid>
+          </VStack>
+        </FormLayout>
+      </FormDialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog isOpen={Boolean(pendingDelete)} onOpenChange={(o) => !o && setPendingDelete(null)} width={400} purpose="form">
-        <VStack gap={3}>
-          <DialogHeader
-            title={pendingDelete?.kind === 'category' ? 'Delete Category?' : 'Delete Menu Item?'}
-            onOpenChange={(o) => !o && setPendingDelete(null)}
-          />
-          <Text size="sm" color="secondary">
-            {pendingDelete?.kind === 'category'
-              ? `Remove "${pendingDelete.target.name}" from the Master Menu? Only empty categories can be deleted.`
-              : `Permanently delete "${pendingDelete?.target.name || ''}" and sync the removal to linked POS terminals?`}
-          </Text>
-          <HStack justify="end" gap={2}>
-            <Button label="Cancel" variant="secondary" onClick={() => setPendingDelete(null)} />
-            <Button label="Delete" variant="primary" isLoading={busy} onClick={() => void handleConfirmDelete()} />
-          </HStack>
-        </VStack>
-      </Dialog>
+      <FormDialog
+        isOpen={Boolean(pendingDelete)}
+        onClose={() => setPendingDelete(null)}
+        title={pendingDelete?.kind === 'category' ? 'Delete Category?' : 'Delete Menu Item?'}
+        width={400}
+        submitLabel="Delete"
+        submitVariant="destructive"
+        isSubmitting={busy}
+        onSubmit={() => void handleConfirmDelete()}
+      >
+        <Text size="sm" color="secondary">
+          {pendingDelete?.kind === 'category'
+            ? `Remove "${pendingDelete.target.name}" from the Master Menu? Only empty categories can be deleted.`
+            : `Permanently delete "${pendingDelete?.target.name || ''}" and sync the removal to linked POS terminals?`}
+        </Text>
+      </FormDialog>
     </VStack>
   );
 }

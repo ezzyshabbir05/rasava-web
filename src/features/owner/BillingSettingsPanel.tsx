@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
+import { Center } from '@astryxdesign/core/Center';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
 import { Grid } from '@astryxdesign/core/Grid';
-import { Heading } from '@astryxdesign/core/Heading';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Section } from '@astryxdesign/core/Section';
 import { Selector } from '@astryxdesign/core/Selector';
-import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Spinner } from '@astryxdesign/core/Spinner';
 import { Switch } from '@astryxdesign/core/Switch';
-import { Text } from '@astryxdesign/core/Text';
+import { Heading } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useToast } from '@astryxdesign/core/Toast';
 import { Token } from '@astryxdesign/core/Token';
@@ -62,7 +63,13 @@ export function BillingSettingsPanel({
     }
   }
 
-  if (!settings) return <Text color="secondary">Loading billing settings...</Text>;
+  if (!settings) {
+    return (
+      <Center padding={8}>
+        <Spinner size="md" />
+      </Center>
+    );
+  }
 
   return (
     <VStack gap={5}>
@@ -70,8 +77,8 @@ export function BillingSettingsPanel({
         <form onSubmit={handleSave}>
           <FormLayout>
             <VStack gap={4}>
-              <HStack hAlign="between" vAlign="center">
-                <Heading level={4}>Restaurant Billing & GST Rules</Heading>
+              <HStack justify="between" vAlign="center" width="100%">
+                <Heading level={4}>Billing & GST Settings</Heading>
                 <Token label={`Sync v${settings.version}`} color="blue" size="sm" />
               </HStack>
               <Grid columns={{ minWidth: 190, max: 3, repeat: 'fit' }} gap={3}>
@@ -131,17 +138,17 @@ export function BillingSettingsPanel({
               </Grid>
               <Grid columns={{ minWidth: 220, max: 2, repeat: 'fit' }} gap={3}>
                 <Switch
-                  label="Require Manager PIN to Cancel Bill/KOT"
-                  value={settings.require_manager_pin_for_cancel}
-                  onChange={(checked) => setSettings({ ...settings, require_manager_pin_for_cancel: checked })}
+                  label="Require Manager Approval to Cancel Bill / KOT"
+                  value={settings.require_manager_approval_for_cancel}
+                  onChange={(checked) => setSettings({ ...settings, require_manager_approval_for_cancel: checked })}
                 />
                 <Switch
-                  label="Require Manager PIN to Reprint Bill"
-                  value={settings.require_manager_pin_for_reprint}
-                  onChange={(checked) => setSettings({ ...settings, require_manager_pin_for_reprint: checked })}
+                  label="Require Manager Approval to Reprint Bill"
+                  value={settings.require_manager_approval_for_reprint}
+                  onChange={(checked) => setSettings({ ...settings, require_manager_approval_for_reprint: checked })}
                 />
               </Grid>
-              <HStack hAlign="end">
+              <HStack justify="end" width="100%">
                 <Button type="submit" label="Save & Sync Settings" variant="primary" isLoading={busy} />
               </HStack>
             </VStack>

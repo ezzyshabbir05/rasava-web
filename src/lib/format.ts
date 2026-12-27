@@ -54,6 +54,12 @@ export function licenseStatusLabel(status: LicenseStatus): string {
   }
 }
 
+export function normalizePairingCode(raw: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6);
+  if (cleaned.length <= 3) return cleaned;
+  return `${cleaned.slice(0, 3)}-${cleaned.slice(3)}`;
+}
+
 export function makeIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();

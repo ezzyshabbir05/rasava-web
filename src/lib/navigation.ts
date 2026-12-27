@@ -1,13 +1,13 @@
 export type AdminRouteId =
   | 'admin-overview'
   | 'admin-outlets'
-  | 'admin-requests'
   | 'admin-tenants'
   | 'admin-plans'
   | 'admin-audit';
 
 export type OwnerRouteId =
   | 'owner-overview'
+  | 'owner-reports'
   | 'owner-license'
   | 'owner-devices'
   | 'owner-menu'
@@ -32,8 +32,6 @@ export function routeTitle(route: WebRouteId): string {
       return 'Platform Overview';
     case 'admin-outlets':
       return 'Outlets & Licenses';
-    case 'admin-requests':
-      return 'Payment Requests';
     case 'admin-tenants':
       return 'Restaurant Tenants';
     case 'admin-plans':
@@ -42,18 +40,20 @@ export function routeTitle(route: WebRouteId): string {
       return 'Security & Audit Log';
     case 'owner-overview':
       return 'Outlet Overview';
+    case 'owner-reports':
+      return 'Reports & Analytics';
     case 'owner-license':
-      return 'License & Receipts';
+      return 'Subscription & Billing';
     case 'owner-devices':
-      return 'Master Station & Sync';
+      return 'Master Station';
     case 'owner-menu':
       return 'Menu Catalog';
     case 'owner-floorplan':
       return 'Areas & Tables';
     case 'owner-staff':
-      return 'Staff & Quick PINs';
+      return 'Staff Accounts';
     case 'owner-billing':
-      return 'Billing & GST Rules';
+      return 'Billing & GST Settings';
     case 'owner-settings':
       return 'Outlet Profile';
   }
@@ -74,13 +74,13 @@ export function readInitialHashRoute(role: string): WebRouteId {
   const adminRoutes: WebRouteId[] = [
     'admin-overview',
     'admin-outlets',
-    'admin-requests',
     'admin-tenants',
     'admin-plans',
     'admin-audit',
   ];
   const ownerRoutes: WebRouteId[] = [
     'owner-overview',
+    'owner-reports',
     'owner-license',
     'owner-devices',
     'owner-menu',

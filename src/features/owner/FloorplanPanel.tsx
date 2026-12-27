@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Icon } from '@astryxdesign/core/Icon';
+import { IconButton } from '@astryxdesign/core/IconButton';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Section } from '@astryxdesign/core/Section';
@@ -16,6 +16,7 @@ import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useToast } from '@astryxdesign/core/Toast';
 import { Edit3, Plus, Trash2, UtensilsCrossed } from 'lucide-react';
+import { FormDialog } from '../../components/ui/FormDialog.tsx';
 import {
   ApiError,
   type DiningTableDto,
@@ -96,8 +97,7 @@ export function FloorplanPanel({ api, outletId }: { api: RasavaApiClient; outlet
     setTableCap(table.capacity);
   }
 
-  async function handleSaveSection(e: FormEvent) {
-    e.preventDefault();
+  async function handleSaveSection() {
     setBusy(true);
     try {
       const payload = {
@@ -130,8 +130,7 @@ export function FloorplanPanel({ api, outletId }: { api: RasavaApiClient; outlet
     }
   }
 
-  async function handleBulkTables(e: FormEvent) {
-    e.preventDefault();
+  async function handleBulkTables() {
     if (!bulkSec) return;
     setBusy(true);
     try {
@@ -155,8 +154,7 @@ export function FloorplanPanel({ api, outletId }: { api: RasavaApiClient; outlet
     }
   }
 
-  async function handleSaveTable(e: FormEvent) {
-    e.preventDefault();
+  async function handleSaveTable() {
     if (!editingTable) return;
     setBusy(true);
     try {
@@ -202,23 +200,24 @@ export function FloorplanPanel({ api, outletId }: { api: RasavaApiClient; outlet
 
   return (
     <VStack gap={4}>
-      <Section variant="section" padding={4}>
-        <HStack justify="between" vAlign="center" wrap="wrap" gap={3}>
-          <VStack gap={0.5}>
-            <Heading level={4}>Areas & Dining Tables ({data.tables.length} tables)</Heading>
-            <Text size="sm" color="secondary">
-              Configure AC Dining, Rooftop, or Garden areas. Syncs instantly over SSE to the POS floor screen.
-            </Text>
-          </VStack>
-          <Button
-            label="Add Floor Area"
-            variant="primary"
-            size="sm"
-            icon={<Icon icon={Plus} size="sm" />}
-            onClick={openNewSection}
-          />
-        </HStack>
-      </Section>
+      <HStack justify="between" vAlign="center" wrap="wrap" gap={3} width="100%">
+        <VStack gap={0.5}>
+          <HStack gap={2} vAlign="center">
+            <Heading level={4}>Areas &amp; Dining Tables</Heading>
+            <Badge label={`${data.tables.length} tables`} variant="neutral" />
+          </HStack>
+          <Text size="sm" color="secondary">
+            Configure AC Dining, Rooftop, or Garden areas. Syncs instantly over SSE to the POS floor screen.
+          </Text>
+        </VStack>
+        <Button
+          label="Add Floor Area"
+          variant="primary"
+          size="sm"
+          icon={<Icon icon={Plus} size="sm" />}
+          onClick={openNewSection}
+        />
+      </HStack>
 
       {data.sections.length === 0 ? (
         <EmptyState
@@ -281,15 +280,15 @@ export function FloorplanPanel({ api, outletId }: { api: RasavaApiClient; outlet
                           <Text type="supporting" color="secondary">{t.capacity} seats</Text>
                         </VStack>
                         <HStack gap={0.5}>
-                          <Button
-                            label=""
+                          <IconButton
+                            label={`Edit table ${t.table_code}`}
                             size="sm"
                             variant="ghost"
                             icon={<Icon icon={Edit3} size="sm" />}
                             onClick={() => openEditTable(t)}
                           />
-                          <Button
-                            label=""
+                          <IconButton
+                            label={`Delete table ${t.table_code}`}
                             size="sm"
                             variant="ghost"
                             icon={<Icon icon={Trash2} size="sm" />}
@@ -307,89 +306,89 @@ export function FloorplanPanel({ api, outletId }: { api: RasavaApiClient; outlet
       )}
 
       {/* Add / Edit Area Modal */}
-      <Dialog isOpen={secOpen} onOpenChange={setSecOpen} width={420} purpose="form">
-        <form onSubmit={handleSaveSection}>
-          <FormLayout>
-            <VStack gap={3}>
-              <DialogHeader title={editingSec ? 'Edit Floor Area' : 'Add Floor Area'} onOpenChange={setSecOpen} />
-              <TextInput label="Area Name" isRequired value={secName} onChange={setSecName} placeholder="AC Dining / Rooftop" />
-              <Switch label="Enable Service Charge in this Area" value={secScEnabled} onChange={setSecScEnabled} />
-              {secScEnabled && (
-                <NumberInput label="Service Charge (%)" value={secScPct} onChange={(v) => setSecScPct(v ?? 0)} min={0} max={25} />
-              )}
-              <HStack justify="end" gap={2}>
-                <Button label="Cancel" variant="secondary" onClick={() => setSecOpen(false)} />
-                <Button type="submit" label={editingSec ? 'Save Changes' : 'Create Area'} variant="primary" isLoading={busy} />
-              </HStack>
-            </VStack>
-          </FormLayout>
-        </form>
-      </Dialog>
+      <FormDialog
+        isOpen={secOpen}
+        onClose={() => setSecOpen(false)}
+        title={editingSec ? 'Edit Floor Area' : 'Add Floor Area'}
+        width={420}
+        submitLabel={editingSec ? 'Save Changes' : 'Create Area'}
+        isSubmitting={busy}
+        onSubmit={() => void handleSaveSection()}
+      >
+        <FormLayout>
+          <VStack gap={3} width="100%">
+            <TextInput label="Area Name" isRequired value={secName} onChange={setSecName} placeholder="AC Dining / Rooftop" />
+            <Switch label="Enable Service Charge in this Area" value={secScEnabled} onChange={setSecScEnabled} />
+            {secScEnabled && (
+              <NumberInput label="Service Charge (%)" value={secScPct} onChange={(v) => setSecScPct(v ?? 0)} min={0} max={25} />
+            )}
+          </VStack>
+        </FormLayout>
+      </FormDialog>
 
       {/* Bulk Add Tables Modal */}
-      <Dialog isOpen={Boolean(bulkSec)} onOpenChange={(o) => !o && setBulkSec(null)} width={420} purpose="form">
-        <form onSubmit={handleBulkTables}>
-          <FormLayout>
-            <VStack gap={3}>
-              <DialogHeader title={`Quick Add Tables — ${bulkSec?.name || ''}`} onOpenChange={(o) => !o && setBulkSec(null)} />
-              <Grid columns={{ minWidth: 120, max: 2, repeat: 'fit' }} gap={3}>
-                <TextInput label="Prefix" value={prefix} onChange={(v) => setPrefix(v.toUpperCase())} placeholder="T" />
-                <NumberInput label="Seats per Table" value={capacity} onChange={(v) => setCapacity(v ?? 4)} min={1} max={50} />
-                <NumberInput label="Start Number" value={startNum} onChange={(v) => setStartNum(v ?? 1)} min={1} max={999} />
-                <NumberInput label="End Number" value={endNum} onChange={(v) => setEndNum(v ?? 6)} min={1} max={999} />
-              </Grid>
-              <HStack justify="end" gap={2}>
-                <Button label="Cancel" variant="secondary" onClick={() => setBulkSec(null)} />
-                <Button type="submit" label="Add Tables" variant="primary" isLoading={busy} />
-              </HStack>
-            </VStack>
-          </FormLayout>
-        </form>
-      </Dialog>
+      <FormDialog
+        isOpen={Boolean(bulkSec)}
+        onClose={() => setBulkSec(null)}
+        title={`Quick Add Tables — ${bulkSec?.name || ''}`}
+        width={420}
+        submitLabel="Add Tables"
+        isSubmitting={busy}
+        onSubmit={() => void handleBulkTables()}
+      >
+        <FormLayout>
+          <Grid columns={{ minWidth: 120, max: 2, repeat: 'fit' }} gap={3}>
+            <TextInput label="Prefix" value={prefix} onChange={(v) => setPrefix(v.toUpperCase())} placeholder="T" />
+            <NumberInput label="Seats per Table" value={capacity} onChange={(v) => setCapacity(v ?? 4)} min={1} max={50} />
+            <NumberInput label="Start Number" value={startNum} onChange={(v) => setStartNum(v ?? 1)} min={1} max={999} />
+            <NumberInput label="End Number" value={endNum} onChange={(v) => setEndNum(v ?? 6)} min={1} max={999} />
+          </Grid>
+        </FormLayout>
+      </FormDialog>
 
       {/* Edit Table Modal */}
-      <Dialog isOpen={Boolean(editingTable)} onOpenChange={(o) => !o && setEditingTable(null)} width={420} purpose="form">
-        <form onSubmit={handleSaveTable}>
-          <FormLayout>
-            <VStack gap={3}>
-              <DialogHeader title={`Edit Table — ${editingTable?.table_code || ''}`} onOpenChange={(o) => !o && setEditingTable(null)} />
-              <Selector
-                label="Floor Area"
-                options={data.sections.map((s) => ({ value: s.id, label: s.name }))}
-                value={tableSecId}
-                onChange={(v) => v && setTableSecId(v)}
-              />
-              <Grid columns={{ minWidth: 120, max: 2, repeat: 'fit' }} gap={3}>
-                <TextInput label="Table Code" isRequired value={tableCode} onChange={(v) => setTableCode(v.toUpperCase())} />
-                <NumberInput label="Seats" value={tableCap} onChange={(v) => setTableCap(v ?? 4)} min={1} max={50} />
-              </Grid>
-              <HStack justify="end" gap={2}>
-                <Button label="Cancel" variant="secondary" onClick={() => setEditingTable(null)} />
-                <Button type="submit" label="Save Table" variant="primary" isLoading={busy} />
-              </HStack>
-            </VStack>
-          </FormLayout>
-        </form>
-      </Dialog>
+      <FormDialog
+        isOpen={Boolean(editingTable)}
+        onClose={() => setEditingTable(null)}
+        title={`Edit Table — ${editingTable?.table_code || ''}`}
+        width={420}
+        submitLabel="Save Table"
+        isSubmitting={busy}
+        onSubmit={() => void handleSaveTable()}
+      >
+        <FormLayout>
+          <VStack gap={3} width="100%">
+            <Selector
+              label="Floor Area"
+              options={data.sections.map((s) => ({ value: s.id, label: s.name }))}
+              value={tableSecId}
+              onChange={(v) => v && setTableSecId(v)}
+            />
+            <Grid columns={{ minWidth: 120, max: 2, repeat: 'fit' }} gap={3}>
+              <TextInput label="Table Code" isRequired value={tableCode} onChange={(v) => setTableCode(v.toUpperCase())} />
+              <NumberInput label="Seats" value={tableCap} onChange={(v) => setTableCap(v ?? 4)} min={1} max={50} />
+            </Grid>
+          </VStack>
+        </FormLayout>
+      </FormDialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog isOpen={Boolean(pendingDelete)} onOpenChange={(o) => !o && setPendingDelete(null)} width={420} purpose="form">
-        <VStack gap={3}>
-          <DialogHeader
-            title={pendingDelete?.kind === 'section' ? 'Delete Floor Area?' : 'Delete Dining Table?'}
-            onOpenChange={(o) => !o && setPendingDelete(null)}
-          />
-          <Text size="sm" color="secondary">
-            {pendingDelete?.kind === 'section'
-              ? `Deleting "${pendingDelete.target.name}" will permanently delete all ${pendingDelete.tableCount} table(s) inside it and update linked POS terminals.`
-              : `Permanently delete table "${pendingDelete?.target.table_code || ''}" and update linked POS terminals?`}
-          </Text>
-          <HStack justify="end" gap={2}>
-            <Button label="Cancel" variant="secondary" onClick={() => setPendingDelete(null)} />
-            <Button label="Delete" variant="primary" isLoading={busy} onClick={() => void handleConfirmDelete()} />
-          </HStack>
-        </VStack>
-      </Dialog>
+      <FormDialog
+        isOpen={Boolean(pendingDelete)}
+        onClose={() => setPendingDelete(null)}
+        title={pendingDelete?.kind === 'section' ? 'Delete Floor Area?' : 'Delete Dining Table?'}
+        width={420}
+        submitLabel="Delete"
+        submitVariant="destructive"
+        isSubmitting={busy}
+        onSubmit={() => void handleConfirmDelete()}
+      >
+        <Text size="sm" color="secondary">
+          {pendingDelete?.kind === 'section'
+            ? `Deleting "${pendingDelete.target.name}" will permanently delete all ${pendingDelete.tableCount} table(s) inside it and update linked POS terminals.`
+            : `Permanently delete table "${pendingDelete?.target.table_code || ''}" and update linked POS terminals?`}
+        </Text>
+      </FormDialog>
     </VStack>
   );
 }

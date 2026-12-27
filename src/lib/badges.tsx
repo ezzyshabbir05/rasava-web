@@ -1,5 +1,5 @@
 import { Token } from '@astryxdesign/core/Token';
-import type { LicenseStatus } from './types.ts';
+import type { LicenseStatus, StationStatus } from './types.ts';
 import { licenseStatusLabel } from './format.ts';
 
 type TokenColor =
@@ -36,26 +36,28 @@ export function LicenseBadge({ status }: { status: LicenseStatus }) {
   return <Token label={licenseStatusLabel(status)} color={licenseStatusColor(status)} size="sm" />;
 }
 
-export function DeviceStatusBadge({ status }: { status: string }) {
+export function StationStatusBadge({ status }: { status: StationStatus | string }) {
   const norm = status.toUpperCase();
-  const color: TokenColor = norm === 'ACTIVE' ? 'green' : norm === 'UNLINKED' ? 'gray' : 'red';
-  const label = norm === 'ACTIVE' ? 'Active' : norm === 'UNLINKED' ? 'Unlinked' : 'Revoked';
+  const color: TokenColor = norm === 'ACTIVE' ? 'green' : norm === 'UNPAIRED' ? 'gray' : 'red';
+  const label = norm === 'ACTIVE' ? 'Active' : norm === 'UNPAIRED' ? 'Unpaired' : 'Revoked';
   return <Token label={label} color={color} size="sm" />;
 }
 
-export function SyncCodeStatusBadge({ status }: { status: string }) {
-  const norm = status.toUpperCase();
+export function StationEventBadge({ eventType }: { eventType: string }) {
+  const norm = eventType.toUpperCase();
   const color: TokenColor =
-    norm === 'ACTIVE' ? 'green' : norm === 'USED' ? 'blue' : norm === 'EXPIRED' ? 'yellow' : 'red';
-  const label =
-    norm === 'ACTIVE' ? 'Active' : norm === 'USED' ? 'Used' : norm === 'EXPIRED' ? 'Expired' : 'Revoked';
-  return <Token label={label} color={color} size="sm" />;
-}
-
-export function PaymentRequestBadge({ status }: { status: string }) {
-  const norm = status.toUpperCase();
-  const color: TokenColor = norm === 'APPROVED' ? 'green' : norm === 'REJECTED' ? 'red' : 'yellow';
-  const label = norm === 'APPROVED' ? 'Approved' : norm === 'REJECTED' ? 'Rejected' : 'Pending';
+    norm === 'LINKED'
+      ? 'green'
+      : norm === 'REPLACED'
+        ? 'orange'
+        : norm === 'REVOKED'
+          ? 'red'
+          : norm === 'UNLINKED'
+            ? 'gray'
+            : norm === 'RENAMED'
+              ? 'blue'
+              : 'default';
+  const label = norm.charAt(0) + norm.slice(1).toLowerCase().replaceAll('_', ' ');
   return <Token label={label} color={color} size="sm" />;
 }
 
@@ -95,9 +97,9 @@ export function PairingOutcomeBadge({ outcome }: { outcome: string }) {
   const color: TokenColor =
     norm === 'SUCCESS'
       ? 'green'
-      : norm === 'RATE_LIMITED'
+      : norm === 'RATE_LIMITED' || norm === 'PAIRING_RATE_LIMITED'
         ? 'orange'
-        : norm === 'EXPIRED' || norm === 'BAD_FORMAT'
+        : norm === 'EXPIRED' || norm === 'BAD_FORMAT' || norm.includes('INVALID')
           ? 'yellow'
           : 'red';
   return <Token label={norm} color={color} size="sm" />;

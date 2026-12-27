@@ -1,36 +1,33 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Center } from '@astryxdesign/core/Center';
-import { CodeBlock } from '@astryxdesign/core/CodeBlock';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Divider } from '@astryxdesign/core/Divider';
-import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Icon } from '@astryxdesign/core/Icon';
-import { Item } from '@astryxdesign/core/Item';
-import { HStack, Layout, LayoutContent, VStack } from '@astryxdesign/core/Layout';
-import { List } from '@astryxdesign/core/List';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Section } from '@astryxdesign/core/Section';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Switch } from '@astryxdesign/core/Switch';
-import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table';
+import { paginateData, pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useToast } from '@astryxdesign/core/Toast';
 import { Token } from '@astryxdesign/core/Token';
-import { Activity, KeyRound, Receipt, ShieldAlert } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
+import { Activity, Receipt, ShieldAlert } from 'lucide-react';
+import { FormDialog } from '../../components/ui/FormDialog.tsx';
+import { SidePane } from '../../components/ui/SidePane.tsx';
+import { TablePagination } from '../../components/ui/TablePagination.tsx';
+import { MasterStationAdminTab } from './MasterStationAdminTab.tsx';
 import {
   ApiError,
-  DeviceStatusBadge,
   LicenseBadge,
   PairingOutcomeBadge,
   TransactionActionBadge,
@@ -40,9 +37,9 @@ import {
   previewNewValidUntil,
   type AdminOutletDetailResponse,
   type AuditLogDto,
-  type CreatedSyncCodeResponse,
   type LicenseTransactionDto,
   type PairingAttemptDto,
+  type PairingLookupResponse,
   type PlanDto,
   type RasavaApiClient,
   type ReceiptDto,
@@ -103,14 +100,20 @@ export function OutletLicenseDrawer({
   const [suspendReason, setSuspendReason] = useState('');
   const [confirmSuspend, setConfirmSuspend] = useState(false);
 
-  // Sync code
-  const [terminalName, setTerminalName] = useState('Main Cash Counter');
-  const [syncCode, setSyncCode] = useState<CreatedSyncCodeResponse | null>(null);
+  // RFC 8628 Master Station approval
+  const [linkCode, setLinkCode] = useState('');
+  const [lookup, setLookup] = useState<PairingLookupResponse | null>(null);
 
   // Receipt & Void
   const [receipt, setReceipt] = useState<ReceiptDto | null>(null);
   const [voidTarget, setVoidTarget] = useState<LicenseTransactionDto | null>(null);
   const [voidReason, setVoidReason] = useState('');
+
+  // Pagination
+  const [txPage, setTxPage] = useState(1);
+  const [attemptPage, setAttemptPage] = useState(1);
+  const [auditPage, setAuditPage] = useState(1);
+  const DRAWER_PAGE_SIZE = 10;
 
   async function refreshDetail(id: string) {
     setBusy(true);
@@ -134,7 +137,8 @@ export function OutletLicenseDrawer({
     if (isOpen && outletId) {
       setErr(null);
       setOk(null);
-      setSyncCode(null);
+      setLinkCode('');
+      setLookup(null);
       setDrawerTab('license');
       void refreshDetail(outletId);
     }
@@ -165,7 +169,9 @@ export function OutletLicenseDrawer({
     );
   }, [chosenPlan, detail]);
 
-  const activeMaster = detail?.devices.find((d) => d.role === 'MASTER_PC' && d.status === 'ACTIVE') ?? null;
+  const masterStation = detail?.master_station ?? null;
+  const stationEvents = detail?.station_events ?? [];
+  const stationActive = masterStation?.status === 'ACTIVE';
 
   async function handleActivateOrRenew(action: 'activate' | 'renew') {
     if (!detail) return;
@@ -232,7 +238,7 @@ export function OutletLicenseDrawer({
         method: 'POST',
         body: JSON.stringify({ reason: suspendReason.trim() }),
       });
-      setOk('Outlet license suspended and active Sync Codes revoked.');
+      setOk('Outlet license suspended and pending pairing approvals rejected.');
       setSuspendReason('');
       setConfirmSuspend(false);
       await Promise.all([refreshDetail(detail.outlet.id), onChanged()]);
@@ -259,36 +265,53 @@ export function OutletLicenseDrawer({
     }
   }
 
-  async function handleGenerateSyncCode() {
+  async function handleLookupCode() {
     if (!detail) return;
     setErr(null);
     setBusy(true);
     try {
-      const res = await api.request<CreatedSyncCodeResponse>(
-        `/api/v1/admin/outlets/${detail.outlet.id}/sync-codes`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            terminal_name: terminalName.trim() || 'Master Station',
-            ttl_minutes: 15,
-            replace_existing_master: Boolean(activeMaster),
-          }),
-        },
-      );
-      setSyncCode(res);
-      await Promise.all([refreshDetail(detail.outlet.id), onChanged()]);
+      const res = await api.request<PairingLookupResponse>('/api/v1/admin/pairing-requests/lookup', {
+        method: 'POST',
+        body: JSON.stringify({ code: linkCode, outlet_id: detail.outlet.id }),
+      });
+      setLookup(res);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : 'Could not generate sync code');
+      setLookup(null);
+      setErr(e instanceof ApiError ? e.message : 'Pairing code lookup failed');
     } finally {
       setBusy(false);
     }
   }
 
-  async function handleRevokeDevice(deviceId: string) {
+  async function handleApproveCode() {
+    if (!detail || !lookup) return;
+    setErr(null);
+    setBusy(true);
+    try {
+      await api.request(`/api/v1/admin/outlets/${detail.outlet.id}/master-station/approve`, {
+        method: 'POST',
+        body: JSON.stringify({
+          code: linkCode,
+          outlet_id: detail.outlet.id,
+          replace_existing: stationActive,
+        }),
+      });
+      setOk(`Approved linking for ${masterStation?.station_code || 'Master Station'}.`);
+      setLinkCode('');
+      setLookup(null);
+      await Promise.all([refreshDetail(detail.outlet.id), onChanged()]);
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : 'Approval failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRevokeStation() {
     if (!detail) return;
     try {
-      await api.request(`/api/v1/admin/devices/${deviceId}/revoke`, { method: 'POST' });
-      setOk('Master Station revoked.');
+      await api.request(`/api/v1/admin/outlets/${detail.outlet.id}/master-station/revoke`, { method: 'POST' });
+      setOk(`Revoked ${masterStation?.station_code || 'Master Station'}.`);
       await Promise.all([refreshDetail(detail.outlet.id), onChanged()]);
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : 'Revoke failed');
@@ -304,8 +327,7 @@ export function OutletLicenseDrawer({
     }
   }
 
-  async function handleConfirmVoid(e: FormEvent) {
-    e.preventDefault();
+  async function handleConfirmVoid() {
     if (!detail || !voidTarget) return;
     setBusy(true);
     try {
@@ -450,87 +472,81 @@ export function OutletLicenseDrawer({
     },
   ];
 
+  const historyRows = detail?.history ?? [];
+  const safeTxPage = Math.min(txPage, Math.max(1, Math.ceil(historyRows.length / DRAWER_PAGE_SIZE)));
+  const pagedTxRows = useMemo(
+    () => paginateData(historyRows as TxRow[], safeTxPage, DRAWER_PAGE_SIZE),
+    [historyRows, safeTxPage],
+  );
+  const safeAttemptPage = Math.min(attemptPage, Math.max(1, Math.ceil(attempts.length / DRAWER_PAGE_SIZE)));
+  const pagedAttemptRows = useMemo(
+    () => paginateData(attempts as AttemptRow[], safeAttemptPage, DRAWER_PAGE_SIZE),
+    [attempts, safeAttemptPage],
+  );
+  const safeAuditPage = Math.min(auditPage, Math.max(1, Math.ceil(outletAudit.length / DRAWER_PAGE_SIZE)));
+  const pagedAuditRows = useMemo(
+    () => paginateData(outletAudit as AuditRow[], safeAuditPage, DRAWER_PAGE_SIZE),
+    [outletAudit, safeAuditPage],
+  );
+
   return (
     <>
-      <Drawer
+      <SidePane
         isOpen={isOpen}
         onOpenChange={onOpenChange}
         label="Outlet License Management"
-        side="end"
+        title={detail?.outlet.trade_name || 'Outlet License'}
+        subtitle={
+          detail
+            ? `${detail.outlet.tenant_name} · ${detail.outlet.outlet_code} · ${detail.outlet.city}`
+            : undefined
+        }
         width={760}
         purpose="info"
       >
-        <Layout
-          height="fill"
-          header={
-            <DrawerHeader
-              title={detail?.outlet.trade_name || 'Outlet License'}
-              subtitle={
-                detail
-                  ? `${detail.outlet.tenant_name} · ${detail.outlet.outlet_code} · ${detail.outlet.city}`
-                  : undefined
-              }
-              onOpenChange={onOpenChange}
-            />
-          }
-          content={
-            <LayoutContent padding={4}>
-              {busy && !detail ? (
-                <Center padding={6}>
-                  <Spinner size="lg" />
-                </Center>
-              ) : detail ? (
-                <VStack gap={4}>
-                  {err && <Banner status="error" title="Action Error" description={err} />}
-                  {ok && <Banner status="success" title="Updated" description={ok} />}
+        {busy && !detail ? (
+          <Center padding={6}>
+            <Spinner size="lg" />
+          </Center>
+        ) : detail ? (
+          <VStack gap={4}>
+            {err && <Banner status="error" title="Action Error" description={err} />}
+            {ok && <Banner status="success" title="Updated" description={ok} />}
 
-                  <Card padding={4}>
-                    <MetadataList columns="multi">
-                      <MetadataListItem label="Status">
-                        <LicenseBadge status={detail.license.status} />
-                      </MetadataListItem>
-                      <MetadataListItem label="Plan">{detail.license.plan_name || 'Unassigned'}</MetadataListItem>
-                      <MetadataListItem label="Valid Until (IST)">
-                        {formatISTDate(detail.license.valid_until)}
-                      </MetadataListItem>
-                      <MetadataListItem label="Grace Until">
-                        {formatISTDate(detail.license.grace_until)}
-                      </MetadataListItem>
-                      <MetadataListItem label="Days Left">
-                        {detail.license.allows_pos_access ? `${detail.license.days_remaining}d` : '—'}
-                      </MetadataListItem>
-                      <MetadataListItem label="Master Station">
-                        {activeMaster ? `${activeMaster.device_code} (${activeMaster.device_name})` : 'Unpaired'}
-                      </MetadataListItem>
-                    </MetadataList>
-                  </Card>
+            <Card padding={4}>
+              <MetadataList columns="multi">
+                <MetadataListItem label="Status">
+                  <LicenseBadge status={detail.license.status} />
+                </MetadataListItem>
+                <MetadataListItem label="Plan">{detail.license.plan_name || 'Unassigned'}</MetadataListItem>
+                <MetadataListItem label="Valid Until (IST)">
+                  {formatISTDate(detail.license.valid_until)}
+                </MetadataListItem>
+                <MetadataListItem label="Grace Until">
+                  {formatISTDate(detail.license.grace_until)}
+                </MetadataListItem>
+                <MetadataListItem label="Days Left">
+                  {detail.license.allows_pos_access ? `${detail.license.days_remaining}d` : '—'}
+                </MetadataListItem>
+                <MetadataListItem label="Master Station">
+                  {masterStation
+                    ? `${masterStation.station_code} (${masterStation.status})`
+                    : 'Unpaired'}
+                </MetadataListItem>
+              </MetadataList>
+            </Card>
 
-                  <HStack gap={2} wrap="wrap">
-                    <Button
-                      label="License & Billing"
-                      size="sm"
-                      variant={drawerTab === 'license' ? 'primary' : 'secondary'}
-                      onClick={() => setDrawerTab('license')}
-                    />
-                    <Button
-                      label={`Payments (${detail.history.length})`}
-                      size="sm"
-                      variant={drawerTab === 'payments' ? 'primary' : 'secondary'}
-                      onClick={() => setDrawerTab('payments')}
-                    />
-                    <Button
-                      label="Master & Sync"
-                      size="sm"
-                      variant={drawerTab === 'sync' ? 'primary' : 'secondary'}
-                      onClick={() => setDrawerTab('sync')}
-                    />
-                    <Button
-                      label="Audit Log"
-                      size="sm"
-                      variant={drawerTab === 'audit' ? 'primary' : 'secondary'}
-                      onClick={() => setDrawerTab('audit')}
-                    />
-                  </HStack>
+            <SegmentedControl
+              label="Outlet management section"
+              size="sm"
+              value={drawerTab}
+              onChange={(v) => setDrawerTab(v as DrawerTab)}
+            >
+              <SegmentedControlItem label="License & Billing" value="license" />
+              <SegmentedControlItem label={`Payments (${detail.history.length})`} value="payments" />
+              <SegmentedControlItem label="Master Station" value="sync" />
+              <SegmentedControlItem label="Audit Log" value="audit" />
+            </SegmentedControl>
 
                   {drawerTab === 'license' && (
                     <VStack gap={4}>
@@ -675,181 +691,107 @@ export function OutletLicenseDrawer({
                         description="Activations, renewals, extensions, and voids appear here."
                       />
                     ) : (
-                      <Table<TxRow> data={detail.history as TxRow[]} columns={txColumns} idKey="id" hasHover />
+                      <Section variant="section" padding={0}>
+                        <Table<TxRow> data={pagedTxRows} columns={txColumns} idKey="id" hasHover />
+                        <TablePagination
+                          page={safeTxPage}
+                          pageSize={DRAWER_PAGE_SIZE}
+                          totalItems={historyRows.length}
+                          onPageChange={setTxPage}
+                        />
+                      </Section>
                     )
                   )}
 
                   {drawerTab === 'sync' && (
-                    <VStack gap={4}>
-                      <Section variant="section" padding={4}>
-                        <VStack gap={3}>
-                          <HStack hAlign="between" vAlign="center">
-                            <VStack gap={0.5}>
-                              <Heading level={5}>Master Station Sync Code</Heading>
-                              <Text size="sm" color="secondary">
-                                Server assigns terminal name, role, and reference ID.
-                              </Text>
-                            </VStack>
-                            <Button
-                              label={activeMaster ? 'Transfer Master' : 'Generate Sync Code'}
-                              size="sm"
-                              variant="secondary"
-                              icon={<Icon icon={KeyRound} />}
-                              isDisabled={!detail.license.allows_pos_access}
-                              clickAction={handleGenerateSyncCode}
-                            />
-                          </HStack>
-                          <TextInput
-                            label="Assigned Terminal Name"
-                            value={terminalName}
-                            onChange={setTerminalName}
-                            placeholder="Main Cash Counter"
-                            isRequired
-                          />
-                          {syncCode && (
-                            <VStack gap={3}>
-                              {syncCode.is_transfer && (
-                                <Banner
-                                  status="warning"
-                                  title="Transfer Code Active"
-                                  description="Current Master Station stays live until this code is redeemed on the replacement PC."
-                                />
-                              )}
-                              <CodeBlock
-                                title={syncCode.is_transfer ? 'Transfer Sync Code' : 'Sync Code'}
-                                code={syncCode.code}
-                                hasLanguageLabel={false}
-                                hasCopyButton
-                                width="100%"
-                                onCopy={() => toast({ type: 'info', body: 'Copied!' })}
-                              />
-                              <Text size="sm" color="secondary">
-                                Assigned: <strong>{syncCode.device_name}</strong> ({syncCode.device_code} • {syncCode.role})
-                              </Text>
-                              <Center>
-                                <Card padding={3}>
-                                  <QRCodeSVG value={syncCode.qr_payload} size={132} />
-                                </Card>
-                              </Center>
-                            </VStack>
-                          )}
-                        </VStack>
-                      </Section>
-
-                      <Section variant="section" padding={4}>
-                        <VStack gap={3}>
-                          <HStack gap={2} vAlign="center">
-                            <Heading level={5}>Registered Devices</Heading>
-                            <Badge label={detail.devices.length} variant="neutral" />
-                          </HStack>
-                          {detail.devices.length === 0 ? (
-                            <Text color="secondary">No devices paired yet.</Text>
-                          ) : (
-                            <List hasDividers>
-                              {detail.devices.map((d) => (
-                                <Item
-                                  key={d.id}
-                                  label={d.device_name}
-                                  description={
-                                    d.revoked_reason
-                                      ? `${d.device_code} · ${d.role} — ${d.revoked_reason}`
-                                      : `${d.device_code} · ${d.role}`
-                                  }
-                                  endContent={
-                                    <HStack gap={2} vAlign="center">
-                                      <DeviceStatusBadge status={d.status} />
-                                      {d.status === 'ACTIVE' && (
-                                        <Button
-                                          label="Revoke"
-                                          size="sm"
-                                          variant="destructive"
-                                          clickAction={() => handleRevokeDevice(d.id)}
-                                        />
-                                      )}
-                                    </HStack>
-                                  }
-                                />
-                              ))}
-                            </List>
-                          )}
-                        </VStack>
-                      </Section>
-
-                      <VStack gap={2}>
-                        <Heading level={5}>Recent Pairing Attempts</Heading>
-                        {attempts.length === 0 ? (
-                          <Text color="secondary" size="sm">No pairing attempts logged yet.</Text>
-                        ) : (
-                          <Table<AttemptRow> data={attempts as AttemptRow[]} columns={attemptColumns} idKey="id" hasHover />
-                        )}
-                      </VStack>
-                    </VStack>
+                    <MasterStationAdminTab
+                      masterStation={masterStation}
+                      stationEvents={stationEvents}
+                      allowsPosAccess={detail.license.allows_pos_access}
+                      linkCode={linkCode}
+                      setLinkCode={setLinkCode}
+                      lookup={lookup}
+                      setLookup={setLookup}
+                      busy={busy}
+                      onLookup={handleLookupCode}
+                      onApprove={handleApproveCode}
+                      onRevoke={handleRevokeStation}
+                      attempts={attempts}
+                      pagedAttemptRows={pagedAttemptRows}
+                      attemptColumns={attemptColumns}
+                      safeAttemptPage={safeAttemptPage}
+                      pageSize={DRAWER_PAGE_SIZE}
+                      onAttemptPageChange={setAttemptPage}
+                    />
                   )}
 
                   {drawerTab === 'audit' && (
                     outletAudit.length === 0 ? (
                       <EmptyState title="No audit events yet" description="Actions on this outlet appear here." />
                     ) : (
-                      <Table<AuditRow> data={outletAudit as AuditRow[]} columns={auditColumns} idKey="id" hasHover />
+                      <Section variant="section" padding={0}>
+                        <Table<AuditRow> data={pagedAuditRows} columns={auditColumns} idKey="id" hasHover />
+                        <TablePagination
+                          page={safeAuditPage}
+                          pageSize={DRAWER_PAGE_SIZE}
+                          totalItems={outletAudit.length}
+                          onPageChange={setAuditPage}
+                        />
+                      </Section>
                     )
                   )}
                 </VStack>
               ) : null}
-            </LayoutContent>
-          }
-        />
-      </Drawer>
+      </SidePane>
 
       <ReceiptDialog receipt={receipt} onClose={() => setReceipt(null)} />
 
-      <Dialog isOpen={confirmSuspend} onOpenChange={setConfirmSuspend} width={440} purpose="form">
-        <VStack gap={4}>
-          <DialogHeader
-            title="Confirm Suspension"
-            subtitle="This immediately blocks POS license renewals and revokes any unused Sync Codes."
-            onOpenChange={setConfirmSuspend}
-          />
-          <Banner status="error" title="Reason" description={suspendReason} />
-          <HStack hAlign="end" gap={2}>
-            <Button label="Cancel" variant="secondary" onClick={() => setConfirmSuspend(false)} />
-            <Button label="Confirm Suspend" variant="destructive" isLoading={busy} clickAction={handleSuspend} />
-          </HStack>
-        </VStack>
-      </Dialog>
+      <FormDialog
+        isOpen={confirmSuspend}
+        onClose={() => setConfirmSuspend(false)}
+        title="Confirm Suspension"
+        subtitle="This immediately blocks POS license renewals and rejects any pending pairing approvals."
+        width={440}
+        submitLabel="Confirm Suspend"
+        submitVariant="destructive"
+        isSubmitting={busy}
+        onSubmit={() => void handleSuspend()}
+      >
+        <Banner status="error" title="Reason" description={suspendReason} />
+      </FormDialog>
 
-      <Dialog isOpen={Boolean(voidTarget)} onOpenChange={(open) => !open && setVoidTarget(null)} width={460} purpose="form">
-        <form onSubmit={handleConfirmVoid}>
-          <FormLayout>
-            <VStack gap={4}>
-              <DialogHeader
-                title="Void License Transaction"
-                subtitle={
-                  voidTarget
-                    ? `${voidTarget.receipt_number || voidTarget.action} — restores previous validity date`
-                    : undefined
-                }
-                onOpenChange={(open) => !open && setVoidTarget(null)}
-              />
-              <Banner
-                status="warning"
-                title="Immutable Audit"
-                description="This marks the receipt VOIDED and appends a VOID reversal row. It never deletes ledger history."
-              />
-              <TextInput
-                label="Void Reason"
-                isRequired
-                value={voidReason}
-                onChange={setVoidReason}
-                placeholder="Activated wrong outlet / duplicate payment"
-              />
-              <HStack hAlign="end" gap={2}>
-                <Button label="Cancel" variant="secondary" onClick={() => setVoidTarget(null)} />
-                <Button type="submit" label="Void Transaction" variant="destructive" isLoading={busy} />
-              </HStack>
-            </VStack>
-          </FormLayout>
-        </form>
-      </Dialog>
+      <FormDialog
+        isOpen={Boolean(voidTarget)}
+        onClose={() => setVoidTarget(null)}
+        title="Void License Transaction"
+        subtitle={
+          voidTarget
+            ? `${voidTarget.receipt_number || voidTarget.action} — restores previous validity date`
+            : undefined
+        }
+        width={460}
+        submitLabel="Void Transaction"
+        submitVariant="destructive"
+        isSubmitting={busy}
+        onSubmit={() => void handleConfirmVoid()}
+      >
+        <FormLayout>
+          <VStack gap={3} width="100%">
+            <Banner
+              status="warning"
+              title="Immutable Audit"
+              description="This marks the receipt VOIDED and appends a VOID reversal row. It never deletes ledger history."
+            />
+            <TextInput
+              label="Void Reason"
+              isRequired
+              value={voidReason}
+              onChange={setVoidReason}
+              placeholder="Activated wrong outlet / duplicate payment"
+            />
+          </VStack>
+        </FormLayout>
+      </FormDialog>
     </>
   );
 }

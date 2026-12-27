@@ -3,9 +3,8 @@ export * from './format.ts';
 export * from './api.ts';
 export {
   LicenseBadge,
-  DeviceStatusBadge,
-  SyncCodeStatusBadge,
-  PaymentRequestBadge,
+  StationStatusBadge,
+  StationEventBadge,
   ReceiptStatusBadge,
   TransactionActionBadge,
   PairingOutcomeBadge,

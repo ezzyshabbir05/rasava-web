@@ -5,7 +5,9 @@ import { LogoLoading } from './components/LogoLoading.tsx';
 import { AccountSecurityDialog } from './components/AccountSecurityDialog.tsx';
 import { CloudShell } from './components/CloudShell.tsx';
 import { AdminWorkspace } from './features/admin/AdminWorkspace.tsx';
+import { LinkStationPage } from './features/owner/LinkStationPage.tsx';
 import { OwnerWorkspace } from './features/owner/OwnerWorkspace.tsx';
+import { SetupWizardPage } from './features/owner/SetupWizardPage.tsx';
 import { DEFAULT_API_BASE_URL, RasavaApiClient, type OutletDto, type UserProfile } from './lib/index.ts';
 import {
   isPlatformAdminRole,
@@ -17,6 +19,12 @@ import {
 } from './lib/navigation.ts';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL;
+const PENDING_LINK_CODE_KEY = 'rasava_pending_link_code';
+
+function parseLinkCodeFromHash(hash: string): string | null {
+  const m = hash.match(/^#\/link(?:\?code=([A-Za-z0-9-]+))?/);
+  return m ? (m[1] ?? '') : null;
+}
 
 export default function App() {
   const [booting, setBooting] = useState(true);
@@ -25,14 +33,38 @@ export default function App() {
   const [securityOpen, setSecurityOpen] = useState(false);
 
   // Admin sidebar counts
-  const [adminCounts, setAdminCounts] = useState({ pendingReq: 0, outlets: 0, tenants: 0 });
+  const [adminCounts, setAdminCounts] = useState({ outlets: 0, tenants: 0 });
 
   // Owner shared outlet state
   const [outlets, setOutlets] = useState<OutletDto[]>([]);
   const [selectedOutletId, setSelectedOutletId] = useState<string | null>(null);
-  const [activeDevicesCount, setActiveDevicesCount] = useState(0);
   const [showAddOutlet, setShowAddOutlet] = useState(false);
-  const [showSyncModal, setShowSyncModal] = useState(false);
+  const [showLinkModal, setShowLinkModal] = useState(false);
+  const [linkCodeFromUrl, setLinkCodeFromUrl] = useState<string | null>(() => {
+    const fromHash = parseLinkCodeFromHash(window.location.hash);
+    if (fromHash !== null) {
+      try {
+        sessionStorage.setItem(PENDING_LINK_CODE_KEY, fromHash);
+      } catch {
+        // ignore storage errors
+      }
+      return fromHash;
+    }
+    try {
+      return sessionStorage.getItem(PENDING_LINK_CODE_KEY);
+    } catch {
+      return null;
+    }
+  });
+
+  function clearPendingLinkCode() {
+    setLinkCodeFromUrl(null);
+    try {
+      sessionStorage.removeItem(PENDING_LINK_CODE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   const api = useMemo(
     () =>
@@ -85,8 +117,27 @@ export default function App() {
   }, [user, loadOwnerOutlets]);
 
   useEffect(() => {
-    if (!user) return;
-    const onHashChange = () => setRoute(readInitialHashRoute(user.role));
+    const onHashChange = () => {
+      const fromHash = parseLinkCodeFromHash(window.location.hash);
+      if (fromHash !== null) {
+        if (!user) {
+          try {
+            sessionStorage.setItem(PENDING_LINK_CODE_KEY, fromHash);
+          } catch {
+            // ignore storage errors
+          }
+          setLinkCodeFromUrl(fromHash);
+        } else if (!isPlatformAdminRole(user.role)) {
+          setLinkCodeFromUrl(fromHash);
+        } else {
+          clearPendingLinkCode();
+          setRoute(readInitialHashRoute(user.role));
+        }
+      } else if (user) {
+        clearPendingLinkCode();
+        setRoute(readInitialHashRoute(user.role));
+      }
+    };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [user]);
@@ -123,7 +174,25 @@ export default function App() {
         onAuthenticated={(res) => {
           api.announceLogin(res);
           setUser(res.user);
-          navigate(readInitialHashRoute(res.user.role));
+          if (isPlatformAdminRole(res.user.role)) {
+            clearPendingLinkCode();
+            navigate(readInitialHashRoute(res.user.role));
+          } else {
+            let pending: string | null = linkCodeFromUrl;
+            if (pending === null) {
+              try {
+                pending = sessionStorage.getItem(PENDING_LINK_CODE_KEY);
+              } catch {
+                pending = null;
+              }
+            }
+            if (pending !== null) {
+              setLinkCodeFromUrl(pending);
+              window.location.hash = pending ? `#/link?code=${encodeURIComponent(pending)}` : '#/link';
+            } else {
+              navigate(readInitialHashRoute(res.user.role));
+            }
+          }
         }}
       />
     );
@@ -131,6 +200,54 @@ export default function App() {
 
   const isAdmin = isPlatformAdminRole(user.role);
   const selectedOutlet = outlets.find((o) => o.id === selectedOutletId) ?? outlets[0] ?? null;
+
+  // First-login restaurant setup wizard (Astryx form-wizard-vertical template).
+  // Shown full-screen instead of CloudShell until the owner changes their temporary password
+  // and completes initial outlet, billing, and POS staff PIN setup.
+  const needsSetup = !isAdmin && (Boolean(user.must_change_password) || user.setup_completed_at === null);
+  if (needsSetup) {
+    if (!selectedOutlet) {
+      return (
+        <Center axis="both" height="100%">
+          <LogoLoading label="Preparing your restaurant setup..." />
+        </Center>
+      );
+    }
+    return (
+      <SetupWizardPage
+        api={api}
+        user={user}
+        outlet={selectedOutlet}
+        onCompleted={async (updatedUser) => {
+          setUser(updatedUser);
+          await loadOwnerOutlets();
+          navigate('owner-overview');
+        }}
+        onLogout={() => void handleLogout()}
+      />
+    );
+  }
+
+  // Mobile QR deep-link approval page (`#/link?code=K7M-4PX`)
+  if (!isAdmin && linkCodeFromUrl !== null) {
+    return (
+      <LinkStationPage
+        api={api}
+        outlets={outlets}
+        initialCode={linkCodeFromUrl}
+        onApproved={async (oid) => {
+          clearPendingLinkCode();
+          setSelectedOutletId(oid);
+          await loadOwnerOutlets();
+          navigate('owner-devices');
+        }}
+        onCancel={() => {
+          clearPendingLinkCode();
+          navigate('owner-devices');
+        }}
+      />
+    );
+  }
 
   return (
     <>
@@ -140,7 +257,6 @@ export default function App() {
         onSelectRoute={navigate}
         onOpenSecurity={() => setSecurityOpen(true)}
         onLogout={() => void handleLogout()}
-        pendingReqCount={adminCounts.pendingReq}
         totalOutletsCount={adminCounts.outlets}
         totalTenantsCount={adminCounts.tenants}
         outlets={outlets}
@@ -149,13 +265,12 @@ export default function App() {
           setSelectedOutletId(id);
           if (!route.startsWith('owner-')) navigate('owner-overview');
         }}
-        activeDevicesCount={activeDevicesCount}
         onAddOutlet={() => setShowAddOutlet(true)}
-        onGenerateSyncCode={() => {
+        onLinkStation={() => {
           navigate('owner-devices');
-          setShowSyncModal(true);
+          setShowLinkModal(true);
         }}
-        canGenerateSync={Boolean(selectedOutlet?.readiness?.ready_for_sync_code)}
+        canLinkStation={Boolean(selectedOutlet?.readiness?.ready_for_pairing)}
       >
         {isAdmin ? (
           <AdminWorkspace
@@ -174,9 +289,8 @@ export default function App() {
             onOutletsReload={loadOwnerOutlets}
             showAddOutlet={showAddOutlet}
             setShowAddOutlet={setShowAddOutlet}
-            showSyncModal={showSyncModal}
-            setShowSyncModal={setShowSyncModal}
-            onActiveDevicesCount={setActiveDevicesCount}
+            showLinkModal={showLinkModal}
+            setShowLinkModal={setShowLinkModal}
           />
         )}
       </CloudShell>

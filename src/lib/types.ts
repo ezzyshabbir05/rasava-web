@@ -14,7 +14,7 @@ export type LicenseStatus =
   | 'SUSPENDED'
   | 'CANCELLED';
 
-export type DeviceRole = 'MASTER_PC' | 'SECONDARY_PC' | 'CAPTAIN' | 'KDS';
+export type StationStatus = 'UNPAIRED' | 'ACTIVE' | 'REVOKED';
 
 export interface UserProfile {
   id: string;
@@ -24,6 +24,25 @@ export interface UserProfile {
   phone: string | null;
   full_name: string;
   role: UserRole;
+  must_change_password?: boolean;
+  setup_completed_at?: string | null;
+}
+
+export interface CreateRestaurantCredentials {
+  email: string;
+  temp_password: string;
+  staff_username: string;
+  staff_password: string;
+}
+
+export interface CreateRestaurantResponse {
+  tenant_id: string;
+  outlet_id: string;
+  outlet_code: string;
+  business_name: string;
+  trade_name: string;
+  license: LicenseSummary;
+  credentials: CreateRestaurantCredentials;
 }
 
 export interface AuthResponse {
@@ -75,7 +94,7 @@ export interface OutletReadiness {
   active_menu_items_count: number;
   active_tables_count: number;
   missing_requirements: string[];
-  ready_for_sync_code: boolean;
+  ready_for_pairing: boolean;
 }
 
 export interface OutletDto {
@@ -99,54 +118,66 @@ export interface OutletDto {
   financial_year_start: number;
   day_cutoff_hour: number;
   is_active: boolean;
-  active_devices_count: number;
+  master_station_code: string;
+  master_station_status: StationStatus;
   license: LicenseSummary;
   readiness?: OutletReadiness;
   created_at: string;
 }
 
-export interface CreatedSyncCodeResponse {
+export interface MasterStationDto {
   id: string;
   outlet_id: string;
-  code: string;
-  code_masked: string;
-  device_code: string;
-  device_name: string;
-  role: DeviceRole;
-  is_transfer: boolean;
-  replaces_device_id: string | null;
-  qr_payload: string;
-  expires_at: string;
-}
-
-export interface SyncCodeDto {
-  id: string;
-  outlet_id: string;
-  code_masked: string;
-  assigned_device_code: string;
-  assigned_device_name: string;
-  is_transfer: boolean;
-  replaces_device_id: string | null;
-  status: 'ACTIVE' | 'USED' | 'EXPIRED' | 'REVOKED';
-  expires_at: string;
-  used_at: string | null;
-  created_at: string;
-}
-
-export interface DeviceDto {
-  id: string;
-  outlet_id: string;
-  device_code: string;
-  device_name: string;
-  role: DeviceRole;
-  status: 'ACTIVE' | 'REVOKED' | 'UNLINKED';
+  station_code: string;
+  display_name: string;
+  status: StationStatus;
+  has_previous_hardware: boolean;
+  hostname: string | null;
   os_info: string | null;
   app_version: string | null;
   last_ip: string | null;
   last_seen_at: string | null;
-  paired_at: string;
+  paired_at: string | null;
   revoked_at: string | null;
   revoked_reason: string | null;
+}
+
+export interface MasterStationEventDto extends Record<string, unknown> {
+  id: string;
+  event_type: string;
+  hostname: string | null;
+  ip_address: string | null;
+  actor_role: string | null;
+  reason: string | null;
+  created_at: string;
+}
+
+export interface MasterStationDetailResponse {
+  station: MasterStationDto;
+  events: MasterStationEventDto[];
+}
+
+export interface PairingLookupResponse {
+  request_id: string;
+  user_code_masked: string;
+  hostname: string | null;
+  os_info: string | null;
+  app_version: string | null;
+  ip_address: string | null;
+  expires_at: string;
+  is_same_hardware: boolean | null;
+  current_station_status: StationStatus | null;
+  current_station_code: string | null;
+  current_hostname: string | null;
+}
+
+export interface PairingApprovalResponse {
+  request_id: string;
+  outlet_id: string;
+  station_code: string;
+  is_same_hardware: boolean;
+  replaces_active: boolean;
+  expires_at: string;
 }
 
 export interface LicenseTransactionDto {
@@ -171,22 +202,6 @@ export interface LicenseTransactionDto {
   notes: string | null;
   is_voided: boolean;
   void_reason: string | null;
-  created_at: string;
-}
-
-export interface PaymentRequestDto {
-  id: string;
-  outlet_id: string;
-  outlet_name: string;
-  tenant_name: string;
-  plan_code: string;
-  plan_name: string;
-  payment_mode: string;
-  payment_reference: string;
-  amount_minor: number;
-  notes: string | null;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
-  rejection_reason: string | null;
   created_at: string;
 }
 
@@ -223,6 +238,7 @@ export interface ReceiptDto {
 
 export interface PairingAttemptDto {
   id: string;
+  action: string;
   ip_address: string;
   code_prefix: string | null;
   outcome: string;
@@ -238,7 +254,7 @@ export interface AdminOverviewResponse {
   expired_outlets: number;
   suspended_outlets: number;
   expiring_in_7_days: number;
-  active_devices: number;
+  active_master_stations: number;
   mrr_minor: number;
   arr_minor: number;
 }
@@ -266,7 +282,8 @@ export interface AdminOutletListItem {
   state_name: string;
   gstin: string | null;
   phone: string;
-  active_devices_count: number;
+  master_station_code: string;
+  master_station_status: StationStatus;
   license: LicenseSummary;
   readiness?: OutletReadiness;
   created_at: string;
@@ -294,7 +311,8 @@ export interface AdminOutletDetailResponse {
   };
   license: LicenseSummary;
   history: LicenseTransactionDto[];
-  devices: DeviceDto[];
+  master_station: MasterStationDto;
+  station_events: MasterStationEventDto[];
 }
 
 export interface AuditLogDto {
@@ -325,8 +343,6 @@ export interface StaffDto extends Record<string, unknown> {
   phone: string | null;
   role_id: string;
   role_name: string;
-  has_password: boolean;
-  has_pin: boolean;
   outlet_ids: string[];
   is_active: boolean;
 }
@@ -342,9 +358,9 @@ export interface OutletSettingsDto {
   kot_daily_reset: boolean;
   kds_warning_min: number;
   kds_overdue_min: number;
-  require_manager_pin_for_cancel: boolean;
-  require_manager_pin_for_reprint: boolean;
-  require_manager_pin_for_discount_bps: number;
+  require_manager_approval_for_cancel: boolean;
+  require_manager_approval_for_reprint: boolean;
+  require_manager_approval_for_discount_bps: number;
   version: number;
 }
 
@@ -440,4 +456,98 @@ export interface DiningTableDto extends Record<string, unknown> {
 export interface TablesBundleDto {
   sections: FloorSectionDto[];
   tables: DiningTableDto[];
+}
+
+export interface DailySalesPoint {
+  date: string;
+  bill_count: number;
+  gross_sales_minor: number;
+  tax_minor: number;
+}
+
+export interface ChannelBreakdownRow extends Record<string, unknown> {
+  channel_code: string;
+  order_count: number;
+  gross_sales_minor: number;
+}
+
+export interface SalesSummaryResponse {
+  from_date: string;
+  to_date: string;
+  bill_count: number;
+  cancelled_count: number;
+  gross_sales_minor: number;
+  net_sales_minor: number;
+  tax_total_minor: number;
+  discount_total_minor: number;
+  charges_total_minor: number;
+  avg_bill_minor: number;
+  total_variance_minor: number;
+  channels: ChannelBreakdownRow[];
+  daily: DailySalesPoint[];
+}
+
+export interface ItemMixRow extends Record<string, unknown> {
+  item_name: string;
+  category_name: string;
+  dietary_type: string;
+  qty_thousandths: number;
+  gross_minor: number;
+  void_count: number;
+}
+
+export interface TaxSlabRow extends Record<string, unknown> {
+  label: string;
+  rate_bps: number;
+  taxable_minor: number;
+  tax_minor: number;
+}
+
+export interface TaxReportResponse {
+  from_date: string;
+  to_date: string;
+  b2c_bill_count: number;
+  b2c_total_minor: number;
+  b2b_bill_count: number;
+  b2b_total_minor: number;
+  total_tax_minor: number;
+  slabs: TaxSlabRow[];
+}
+
+export interface TenderBreakdownRow extends Record<string, unknown> {
+  tender_type: string;
+  payment_type: string;
+  tx_count: number;
+  amount_minor: number;
+  tip_minor: number;
+}
+
+export interface CashShiftReportRow extends Record<string, unknown> {
+  id: string;
+  opened_by_name: string;
+  closed_by_name: string | null;
+  status: string;
+  opening_cash_minor: number;
+  expected_cash_minor: number | null;
+  counted_cash_minor: number | null;
+  variance_minor: number | null;
+  opened_at: string;
+  closed_at: string | null;
+}
+
+export interface ZReportRow extends Record<string, unknown> {
+  id: string;
+  business_date: string;
+  bill_count: number;
+  bill_seq_min: string | null;
+  bill_seq_max: string | null;
+  grand_total_sum_minor: number;
+  tax_total_minor: number;
+  discount_total_minor: number;
+  expected_cash_minor: number;
+  counted_cash_minor: number;
+  variance_minor: number;
+  tender_breakdown_json: Record<string, number>;
+  closed_by_name: string;
+  created_at: string;
 }

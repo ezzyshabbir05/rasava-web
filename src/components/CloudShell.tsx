@@ -2,6 +2,7 @@ import { type ComponentType, type ReactNode } from 'react';
 import { AppShell } from '@astryxdesign/core/AppShell';
 import { Avatar } from '@astryxdesign/core/Avatar';
 import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import {
   DropdownMenu,
@@ -19,9 +20,9 @@ import {
 } from '@astryxdesign/core/SideNav';
 import { Text } from '@astryxdesign/core/Text';
 import {
+  BarChart3,
   BookOpenText,
   Building2,
-  CheckCircle2,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -38,7 +39,9 @@ import {
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
+import { CloudTopBar } from './CloudTopBar.tsx';
 import { useThemeMode } from '../lib/theme.tsx';
+import { formatISTDate } from '../lib/format.ts';
 import { isPlatformAdminRole, type WebRouteId } from '../lib/navigation.ts';
 import type { OutletDto, UserProfile } from '../lib/types.ts';
 
@@ -107,12 +110,12 @@ function SidebarFooterUserMenu({
 
 function OwnerTopAction({
   onAddOutlet,
-  onGenerateSyncCode,
-  canGenerateSync,
+  onLinkStation,
+  canLinkStation,
 }: {
   onAddOutlet: () => void;
-  onGenerateSyncCode: () => void;
-  canGenerateSync: boolean;
+  onLinkStation: () => void;
+  canLinkStation: boolean;
 }) {
   const { isCollapsed } = useSideNavCollapse();
   return (
@@ -135,9 +138,9 @@ function OwnerTopAction({
       <DropdownMenuDivider />
       <DropdownMenuItem
         icon={MonitorSmartphone}
-        label="Generate Sync Code"
-        isDisabled={!canGenerateSync}
-        onClick={onGenerateSyncCode}
+        label="Link Billing PC"
+        isDisabled={!canLinkStation}
+        onClick={onLinkStation}
       />
     </DropdownMenu>
   );
@@ -149,16 +152,14 @@ export function CloudShell({
   onSelectRoute,
   onOpenSecurity,
   onLogout,
-  pendingReqCount = 0,
   totalOutletsCount = 0,
   totalTenantsCount = 0,
   outlets = [],
   selectedOutletId,
   onSelectOutlet,
-  activeDevicesCount = 0,
   onAddOutlet,
-  onGenerateSyncCode,
-  canGenerateSync = false,
+  onLinkStation,
+  canLinkStation = false,
   children,
 }: {
   user: UserProfile;
@@ -166,16 +167,14 @@ export function CloudShell({
   onSelectRoute: (r: WebRouteId) => void;
   onOpenSecurity: () => void;
   onLogout: () => void;
-  pendingReqCount?: number;
   totalOutletsCount?: number;
   totalTenantsCount?: number;
   outlets?: OutletDto[];
   selectedOutletId?: string | null;
   onSelectOutlet?: (id: string) => void;
-  activeDevicesCount?: number;
   onAddOutlet?: () => void;
-  onGenerateSyncCode?: () => void;
-  canGenerateSync?: boolean;
+  onLinkStation?: () => void;
+  canLinkStation?: boolean;
   children: ReactNode;
 }) {
   const isAdmin = isPlatformAdminRole(user.role);
@@ -187,12 +186,6 @@ export function CloudShell({
       label: 'Outlets & Licenses',
       icon: Store,
       badge: totalOutletsCount > 0 ? <Badge label={String(totalOutletsCount)} variant="neutral" /> : undefined,
-    },
-    {
-      id: 'admin-requests',
-      label: 'Payment Requests',
-      icon: CheckCircle2,
-      badge: pendingReqCount > 0 ? <Badge label={String(pendingReqCount)} variant="error" /> : undefined,
     },
     {
       id: 'admin-tenants',
@@ -207,39 +200,90 @@ export function CloudShell({
     { id: 'admin-audit', label: 'Audit Logs', icon: ScrollText },
   ];
 
+  const selectedOutlet = outlets.find((o) => o.id === selectedOutletId) ?? outlets[0] ?? null;
+  const stationLive = selectedOutlet?.master_station_status === 'ACTIVE';
+
   const ownerOutletNav: NavEntry[] = [
     { id: 'owner-overview', label: 'Overview', icon: Store },
-    { id: 'owner-license', label: 'License & Receipts', icon: ShieldCheck },
+    { id: 'owner-reports', label: 'Reports & Analytics', icon: BarChart3 },
+    { id: 'owner-license', label: 'Subscription & Billing', icon: ShieldCheck },
     {
       id: 'owner-devices',
-      label: 'Master Station & Sync',
+      label: 'Master Station',
       icon: MonitorSmartphone,
-      badge: activeDevicesCount > 0 ? <Badge label={String(activeDevicesCount)} variant="neutral" /> : undefined,
+      badge: stationLive ? <Badge label="Live" variant="success" /> : undefined,
     },
   ];
 
   const ownerConfigNav: NavEntry[] = [
     { id: 'owner-menu', label: 'Menu Catalog', icon: BookOpenText },
     { id: 'owner-floorplan', label: 'Areas & Tables', icon: UtensilsCrossed },
-    { id: 'owner-staff', label: 'Staff & Quick PINs', icon: Users },
-    { id: 'owner-billing', label: 'Billing & GST Rules', icon: Receipt },
+    { id: 'owner-staff', label: 'Staff Accounts', icon: Users },
+    { id: 'owner-billing', label: 'Billing & GST Settings', icon: Receipt },
     { id: 'owner-settings', label: 'Outlet Profile', icon: Settings },
   ];
+
+  const outletLicStatus = selectedOutlet?.license?.status;
+  const showLicenseBanner =
+    !isAdmin &&
+    Boolean(outletLicStatus && ['GRACE_PERIOD', 'EXPIRED', 'SUSPENDED'].includes(outletLicStatus));
 
   return (
     <AppShell
       variant="elevated"
       contentPadding={0}
       height="fill"
+      topNav={
+        <CloudTopBar
+          subtitle={isAdmin ? 'Admin' : 'Cloud'}
+          contextLabel={
+            isAdmin
+              ? user.role.replaceAll('_', ' ')
+              : selectedOutlet
+                ? `${selectedOutlet.trade_name} (${selectedOutlet.outlet_code})`
+                : undefined
+          }
+          contextVariant={isAdmin ? 'info' : 'neutral'}
+        />
+      }
+      banner={
+        showLicenseBanner && selectedOutlet ? (
+          <Banner
+            status={outletLicStatus === 'GRACE_PERIOD' ? 'warning' : 'error'}
+            container="section"
+            title={
+              outletLicStatus === 'GRACE_PERIOD'
+                ? `${selectedOutlet.trade_name} — Subscription in Grace Period`
+                : outletLicStatus === 'SUSPENDED'
+                  ? `${selectedOutlet.trade_name} — Subscription Suspended`
+                  : `${selectedOutlet.trade_name} — Subscription Expired`
+            }
+            description={
+              outletLicStatus === 'GRACE_PERIOD'
+                ? `Expired on ${formatISTDate(selectedOutlet.license.valid_until)}. Grace ends ${formatISTDate(selectedOutlet.license.grace_until)}. Contact Rasava Admin to renew.`
+                : selectedOutlet.license.suspended_reason ||
+                  'Contact Rasava Admin to renew or reactivate this outlet.'
+            }
+            endContent={
+              <Button
+                label="View Billing"
+                size="sm"
+                variant="secondary"
+                onClick={() => onSelectRoute('owner-license')}
+              />
+            }
+          />
+        ) : undefined
+      }
       sideNav={
         <SideNav
           collapsible={{ defaultIsCollapsed: false }}
           topContent={
-            !isAdmin && onAddOutlet && onGenerateSyncCode ? (
+            !isAdmin && onAddOutlet && onLinkStation ? (
               <OwnerTopAction
                 onAddOutlet={onAddOutlet}
-                onGenerateSyncCode={onGenerateSyncCode}
-                canGenerateSync={canGenerateSync}
+                onLinkStation={onLinkStation}
+                canLinkStation={canLinkStation}
               />
             ) : undefined
           }
