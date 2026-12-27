@@ -7,12 +7,14 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Icon } from '@astryxdesign/core/Icon';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { Section } from '@astryxdesign/core/Section';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Spinner } from '@astryxdesign/core/Spinner';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { paginateData, pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table';
 import { Heading, Text } from '@astryxdesign/core/Text';
-import { Token } from '@astryxdesign/core/Token';
 import { BarChart3, Download, RefreshCw } from 'lucide-react';
 import { KpiCard } from '../../components/ui/KpiCard.tsx';
 import { TablePagination } from '../../components/ui/TablePagination.tsx';
@@ -119,14 +121,27 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
   const itemCols: TableColumn<ItemMixRow>[] = [
     { key: 'item_name', header: 'Item', width: proportional(1.6, { minWidth: 160 }), renderCell: (r) => <Text weight="medium">{r.item_name}</Text> },
     { key: 'category_name', header: 'Category', width: proportional(1.1, { minWidth: 120 }), renderCell: (r) => <Text size="sm" color="secondary">{r.category_name || '—'}</Text> },
-    { key: 'dietary_type', header: 'Type', width: pixel(95), renderCell: (r) => <Token label={r.dietary_type} color={r.dietary_type === 'VEG' ? 'green' : 'orange'} size="sm" /> },
+    {
+      key: 'dietary_type',
+      header: 'Type',
+      width: pixel(105),
+      renderCell: (r) => (
+        <HStack gap={1.5} vAlign="center">
+          <StatusDot
+            variant={r.dietary_type === 'VEG' ? 'success' : r.dietary_type === 'EGG' ? 'warning' : 'error'}
+            label={r.dietary_type}
+          />
+          <Text size="sm">{r.dietary_type === 'NON_VEG' ? 'Non-Veg' : r.dietary_type === 'EGG' ? 'Egg' : 'Veg'}</Text>
+        </HStack>
+      ),
+    },
     { key: 'qty_thousandths', header: 'Qty Sold', width: pixel(95), align: 'end', renderCell: (r) => <Text hasTabularNumbers>{(r.qty_thousandths / 1000).toFixed(r.qty_thousandths % 1000 === 0 ? 0 : 2)}</Text> },
     { key: 'gross_minor', header: 'Sales', width: pixel(120), align: 'end', renderCell: (r) => <Text weight="semibold" hasTabularNumbers>{formatINR(r.gross_minor)}</Text> },
     { key: 'void_count', header: 'Voids', width: pixel(75), align: 'end', renderCell: (r) => <Text color={r.void_count > 0 ? 'secondary' : undefined} hasTabularNumbers>{r.void_count}</Text> },
   ];
 
   const channelCols: TableColumn<ChannelBreakdownRow>[] = [
-    { key: 'channel_code', header: 'Channel', width: proportional(1, { minWidth: 130 }), renderCell: (c) => <Token label={c.channel_code.replaceAll('_', ' ')} color="blue" size="sm" /> },
+    { key: 'channel_code', header: 'Channel', width: proportional(1, { minWidth: 130 }), renderCell: (c) => <Text weight="medium">{c.channel_code.replaceAll('_', ' ')}</Text> },
     { key: 'order_count', header: 'Bills', width: pixel(90), align: 'end', renderCell: (c) => <Text hasTabularNumbers>{c.order_count}</Text> },
     { key: 'gross_sales_minor', header: 'Sales', width: pixel(140), align: 'end', renderCell: (c) => <Text weight="semibold" hasTabularNumbers>{formatINR(c.gross_sales_minor)}</Text> },
   ];
@@ -140,7 +155,17 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
 
   const tenderCols: TableColumn<TenderBreakdownRow>[] = [
     { key: 'tender_type', header: 'Payment Method', width: proportional(1.4, { minWidth: 140 }), renderCell: (r) => <Text weight="medium">{r.tender_type}</Text> },
-    { key: 'payment_type', header: 'Type', width: pixel(110), renderCell: (r) => <Token label={r.payment_type} color={r.payment_type === 'REFUND' ? 'red' : 'green'} size="sm" /> },
+    {
+      key: 'payment_type',
+      header: 'Type',
+      width: pixel(110),
+      renderCell: (r) => (
+        <HStack gap={1.5} vAlign="center">
+          <StatusDot variant={r.payment_type === 'REFUND' ? 'error' : 'success'} label={r.payment_type} />
+          <Text size="sm">{r.payment_type}</Text>
+        </HStack>
+      ),
+    },
     { key: 'tx_count', header: 'Transactions', width: pixel(110), align: 'end', renderCell: (r) => <Text hasTabularNumbers>{r.tx_count}</Text> },
     { key: 'amount_minor', header: 'Amount', width: pixel(135), align: 'end', renderCell: (r) => <Text weight="semibold" hasTabularNumbers>{formatINR(r.amount_minor)}</Text> },
     { key: 'tip_minor', header: 'Tips', width: pixel(110), align: 'end', renderCell: (r) => <Text hasTabularNumbers>{formatINR(r.tip_minor)}</Text> },
@@ -149,19 +174,34 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
   const shiftCols: TableColumn<CashShiftReportRow>[] = [
     { key: 'opened_at', header: 'Opened (IST)', width: pixel(160), renderCell: (r) => <Text size="sm">{formatISTDateTime(r.opened_at)}</Text> },
     { key: 'opened_by_name', header: 'Staff', width: proportional(1, { minWidth: 120 }), renderCell: (r) => <Text size="sm">{r.opened_by_name}</Text> },
-    { key: 'status', header: 'Status', width: pixel(95), renderCell: (r) => <Token label={r.status} color={r.status === 'OPEN' ? 'blue' : 'gray'} size="sm" /> },
+    {
+      key: 'status',
+      header: 'Status',
+      width: pixel(95),
+      renderCell: (r) => (
+        <HStack gap={1.5} vAlign="center">
+          <StatusDot variant={r.status === 'OPEN' ? 'accent' : 'neutral'} label={r.status} />
+          <Text size="sm">{r.status}</Text>
+        </HStack>
+      ),
+    },
     { key: 'opening_cash_minor', header: 'Float', width: pixel(105), align: 'end', renderCell: (r) => <Text hasTabularNumbers>{formatINR(r.opening_cash_minor)}</Text> },
     { key: 'expected_cash_minor', header: 'Expected', width: pixel(110), align: 'end', renderCell: (r) => <Text hasTabularNumbers>{r.expected_cash_minor != null ? formatINR(r.expected_cash_minor) : '—'}</Text> },
     { key: 'counted_cash_minor', header: 'Counted', width: pixel(110), align: 'end', renderCell: (r) => <Text hasTabularNumbers>{r.counted_cash_minor != null ? formatINR(r.counted_cash_minor) : '—'}</Text> },
     {
       key: 'variance_minor',
       header: 'Variance',
-      width: pixel(110),
+      width: pixel(115),
       align: 'end',
       renderCell: (r) => {
         if (r.variance_minor == null) return <Text color="secondary">—</Text>;
-        const color = r.variance_minor === 0 ? 'green' : r.variance_minor < 0 ? 'red' : 'yellow';
-        return <Token label={formatINR(r.variance_minor)} color={color} size="sm" />;
+        const dot = r.variance_minor === 0 ? 'success' : r.variance_minor < 0 ? 'error' : 'warning';
+        return (
+          <HStack gap={1.5} vAlign="center" justify="end">
+            <StatusDot variant={dot} label={r.variance_minor === 0 ? 'Balanced' : 'Variance'} />
+            <Text hasTabularNumbers size="sm">{formatINR(r.variance_minor)}</Text>
+          </HStack>
+        );
       },
     },
   ];
@@ -172,7 +212,18 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
     { key: 'bill_seq_min', header: 'Invoice Range', width: proportional(1.4, { minWidth: 160 }), renderCell: (r) => <Text type="code" size="sm">{r.bill_seq_min ? `${r.bill_seq_min} → ${r.bill_seq_max ?? r.bill_seq_min}` : '—'}</Text> },
     { key: 'grand_total_sum_minor', header: 'Sales', width: pixel(120), align: 'end', renderCell: (r) => <Text weight="semibold" hasTabularNumbers>{formatINR(r.grand_total_sum_minor)}</Text> },
     { key: 'tax_total_minor', header: 'Tax', width: pixel(105), align: 'end', renderCell: (r) => <Text hasTabularNumbers>{formatINR(r.tax_total_minor)}</Text> },
-    { key: 'variance_minor', header: 'Variance', width: pixel(105), align: 'end', renderCell: (r) => <Token label={formatINR(r.variance_minor)} color={r.variance_minor === 0 ? 'green' : 'red'} size="sm" /> },
+    {
+      key: 'variance_minor',
+      header: 'Variance',
+      width: pixel(115),
+      align: 'end',
+      renderCell: (r) => (
+        <HStack gap={1.5} vAlign="center" justify="end">
+          <StatusDot variant={r.variance_minor === 0 ? 'success' : 'error'} label={r.variance_minor === 0 ? 'Balanced' : 'Variance'} />
+          <Text hasTabularNumbers size="sm">{formatINR(r.variance_minor)}</Text>
+        </HStack>
+      ),
+    },
     { key: 'closed_by_name', header: 'Closed By', width: proportional(1, { minWidth: 110 }), renderCell: (r) => <Text size="sm">{r.closed_by_name || '—'}</Text> },
   ];
 
@@ -249,22 +300,22 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
             />
           </Grid>
 
-          <SegmentedControl
-            label="Report section"
-            size="sm"
+          <TabList
             value={tab}
+            hasDivider
+            size="sm"
             onChange={(v) => {
               setTab(v as ReportTab);
               setPage(1);
             }}
           >
-            <SegmentedControlItem label="Overview" value="overview" />
-            <SegmentedControlItem label={`Item Mix (${items.length})`} value="items" />
-            <SegmentedControlItem label="GST & Tax" value="taxes" />
-            <SegmentedControlItem label="Payments" value="tenders" />
-            <SegmentedControlItem label={`Cash Shifts (${shifts.length})`} value="shifts" />
-            <SegmentedControlItem label={`Z-Reports (${zReports.length})`} value="zreports" />
-          </SegmentedControl>
+            <Tab label="Overview" value="overview" />
+            <Tab label={`Item Mix (${items.length})`} value="items" />
+            <Tab label="GST & Tax" value="taxes" />
+            <Tab label="Payments" value="tenders" />
+            <Tab label={`Cash Shifts (${shifts.length})`} value="shifts" />
+            <Tab label={`Z-Reports (${zReports.length})`} value="zreports" />
+          </TabList>
 
           {tab === 'overview' && (
             <Grid columns={{ minWidth: 320, max: 2, repeat: 'fit' }} gap={4}>
@@ -289,24 +340,7 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
                                 {formatINR(d.gross_sales_minor)} · {d.bill_count} bill(s)
                               </Text>
                             </HStack>
-                            <div
-                              style={{
-                                height: 8,
-                                width: '100%',
-                                borderRadius: 4,
-                                background: 'var(--color-surface-sunken, rgba(128,128,128,0.15))',
-                                overflow: 'hidden',
-                              }}
-                            >
-                              <div
-                                style={{
-                                  height: '100%',
-                                  width: `${pct}%`,
-                                  borderRadius: 4,
-                                  background: 'var(--color-accent-default, #2563eb)',
-                                }}
-                              />
-                            </div>
+                            <ProgressBar label={d.date} isLabelHidden value={pct} variant="accent" />
                           </VStack>
                         );
                       })}

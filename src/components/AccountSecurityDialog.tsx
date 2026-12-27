@@ -2,11 +2,12 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
-import { Card } from '@astryxdesign/core/Card';
 import { Divider } from '@astryxdesign/core/Divider';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
 import { Icon } from '@astryxdesign/core/Icon';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { ScrollableArea } from '@astryxdesign/core/ScrollableArea';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Monitor, Trash2 } from 'lucide-react';
@@ -142,40 +143,39 @@ export function AccountSecurityDialog({
             <Text weight="semibold" size="sm">Active Browser Sessions ({sessions.length})</Text>
             <Button label="Refresh" size="sm" variant="ghost" isLoading={sessionsLoading} clickAction={loadSessions} />
           </HStack>
-          <VStack gap={2} width="100%" style={{ maxHeight: 190, overflowY: 'auto' }}>
-            {sessions.map((s) => (
-              <Card key={s.family_id} variant="muted" padding={3}>
-                <HStack justify="between" vAlign="center" gap={2} width="100%">
-                  <HStack gap={2} vAlign="center">
-                    <Icon icon={Monitor} size="sm" color="secondary" />
-                    <VStack gap={0.5}>
-                      <HStack gap={2} vAlign="center">
-                        <Text size="sm" weight="medium">{s.device_label}</Text>
-                        {s.is_current && <Badge label="This device" variant="success" />}
-                      </HStack>
-                      <Text type="supporting" color="secondary">
-                        {s.ip_address || 'Unknown IP'} · Active {formatISTDateTime(s.last_used_at)}
-                      </Text>
-                    </VStack>
-                  </HStack>
-                  {!s.is_current && (
-                    <Button
-                      label="Revoke"
-                      size="sm"
-                      variant="ghost"
-                      icon={<Icon icon={Trash2} size="sm" />}
-                      clickAction={() => handleRevokeSession(s.family_id)}
-                    />
-                  )}
-                </HStack>
-              </Card>
-            ))}
-          </VStack>
+          <ScrollableArea label="Active browser sessions" height={200} width="100%">
+            <List hasDividers density="compact" edge="outset">
+              {sessions.map((s) => (
+                <ListItem
+                  key={s.family_id}
+                  startContent={<Icon icon={Monitor} size="sm" color="secondary" />}
+                  label={
+                    <HStack gap={2} vAlign="center">
+                      <Text size="sm" weight="medium">{s.device_label}</Text>
+                      {s.is_current && <Badge label="This device" variant="success" />}
+                    </HStack>
+                  }
+                  description={`${s.ip_address || 'Unknown IP'} · Active ${formatISTDateTime(s.last_used_at)}`}
+                  endContent={
+                    !s.is_current ? (
+                      <Button
+                        label="Revoke"
+                        size="sm"
+                        variant="ghost"
+                        icon={<Icon icon={Trash2} size="sm" />}
+                        clickAction={() => handleRevokeSession(s.family_id)}
+                      />
+                    ) : undefined
+                  }
+                />
+              ))}
+            </List>
+          </ScrollableArea>
         </VStack>
 
         <Divider />
 
-        <form onSubmit={handleChangePassword} style={{ width: '100%' }}>
+        <form onSubmit={handleChangePassword}>
           <FormLayout>
             <VStack gap={3} width="100%">
               <TextInput

@@ -5,15 +5,20 @@ import { LogoLoading } from './components/LogoLoading.tsx';
 import { AccountSecurityDialog } from './components/AccountSecurityDialog.tsx';
 import { CloudShell } from './components/CloudShell.tsx';
 import { AdminWorkspace } from './features/admin/AdminWorkspace.tsx';
+import { AccountSecuritySetupPage } from './features/owner/AccountSecuritySetupPage.tsx';
+import { AddOutletDialog } from './features/owner/AddOutletDialog.tsx';
+import { HeadOfficeWorkspace } from './features/owner/HeadOfficeWorkspace.tsx';
 import { LinkStationPage } from './features/owner/LinkStationPage.tsx';
+import { OutletSetupWizardPage } from './features/owner/OutletSetupWizardPage.tsx';
 import { OwnerWorkspace } from './features/owner/OwnerWorkspace.tsx';
-import { SetupWizardPage } from './features/owner/SetupWizardPage.tsx';
 import { DEFAULT_API_BASE_URL, RasavaApiClient, type OutletDto, type UserProfile } from './lib/index.ts';
 import {
+  isHoRoute,
   isPlatformAdminRole,
   readInitialHashRoute,
   syncHashRoute,
   type AdminRouteId,
+  type HoRouteId,
   type OwnerRouteId,
   type WebRouteId,
 } from './lib/navigation.ts';
@@ -32,12 +37,14 @@ export default function App() {
   const [route, setRoute] = useState<WebRouteId>('owner-overview');
   const [securityOpen, setSecurityOpen] = useState(false);
 
-  // Admin sidebar counts
-  const [adminCounts, setAdminCounts] = useState({ outlets: 0, tenants: 0 });
+  // Admin sidebar state (kept for AdminWorkspace callback compatibility)
+  const [, setAdminCounts] = useState({ outlets: 0, tenants: 0 });
 
   // Owner shared outlet state
   const [outlets, setOutlets] = useState<OutletDto[]>([]);
+  const [outletsLoaded, setOutletsLoaded] = useState(false);
   const [selectedOutletId, setSelectedOutletId] = useState<string | null>(null);
+  const [setupOutletId, setSetupOutletId] = useState<string | null>(null);
   const [showAddOutlet, setShowAddOutlet] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [linkCodeFromUrl, setLinkCodeFromUrl] = useState<string | null>(() => {
@@ -73,7 +80,9 @@ export default function App() {
         onAuthLost: () => {
           setUser(null);
           setOutlets([]);
+          setOutletsLoaded(false);
           setSelectedOutletId(null);
+          setSetupOutletId(null);
         },
         onSessionSynced: (auth) => {
           setUser(auth.user);
@@ -92,6 +101,8 @@ export default function App() {
       setSelectedOutletId((prev) => (prev && list.some((o) => o.id === prev) ? prev : list[0]?.id ?? null));
     } catch {
       // handled in workspace
+    } finally {
+      setOutletsLoaded(true);
     }
   }, [api]);
 
@@ -142,10 +153,17 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [user]);
 
-  function navigate(next: WebRouteId) {
+  const navigate = useCallback((next: WebRouteId) => {
     setRoute(next);
     syncHashRoute(next);
-  }
+  }, []);
+
+  // Keep single-outlet brands out of Head Office routes
+  useEffect(() => {
+    if (user && !isPlatformAdminRole(user.role) && outletsLoaded && outlets.length < 2 && isHoRoute(route)) {
+      navigate('owner-overview');
+    }
+  }, [user, outletsLoaded, outlets.length, route, navigate]);
 
   async function handleLogout() {
     try {
@@ -156,7 +174,9 @@ export default function App() {
     api.announceLogout();
     setUser(null);
     setOutlets([]);
+    setOutletsLoaded(false);
     setSelectedOutletId(null);
+    setSetupOutletId(null);
   }
 
   if (booting) {
@@ -201,34 +221,31 @@ export default function App() {
   const isAdmin = isPlatformAdminRole(user.role);
   const selectedOutlet = outlets.find((o) => o.id === selectedOutletId) ?? outlets[0] ?? null;
 
-  // First-login restaurant setup wizard (Astryx form-wizard-vertical template).
-  // Shown full-screen instead of CloudShell until the owner changes their temporary password
-  // and completes initial outlet, billing, and POS staff PIN setup.
-  const needsSetup = !isAdmin && (Boolean(user.must_change_password) || user.setup_completed_at === null);
-  if (needsSetup) {
-    if (!selectedOutlet) {
-      return (
-        <Center axis="both" height="100%">
-          <LogoLoading label="Preparing your restaurant setup..." />
-        </Center>
-      );
-    }
+  // 1) Mandatory account security gate (only password, full name, phone — no outlet coupling)
+  if (!isAdmin && user.must_change_password) {
     return (
-      <SetupWizardPage
+      <AccountSecuritySetupPage
         api={api}
         user={user}
-        outlet={selectedOutlet}
-        onCompleted={async (updatedUser) => {
+        onCompleted={(updatedUser) => {
           setUser(updatedUser);
-          await loadOwnerOutlets();
-          navigate('owner-overview');
+          void loadOwnerOutlets();
         }}
         onLogout={() => void handleLogout()}
       />
     );
   }
 
-  // Mobile QR deep-link approval page (`#/link?code=K7M-4PX`)
+  // Wait briefly for outlets to load so single-outlet onboarding doesn't flash the shell
+  if (!isAdmin && !outletsLoaded) {
+    return (
+      <Center axis="both" height="100%">
+        <LogoLoading label="Loading your outlets..." />
+      </Center>
+    );
+  }
+
+  // 2) Deep-link pairing approval page (`#/link?code=K7M-4PX`)
   if (!isAdmin && linkCodeFromUrl !== null) {
     return (
       <LinkStationPage
@@ -249,6 +266,38 @@ export default function App() {
     );
   }
 
+  // 3) Per-outlet setup wizard (explicitly launched OR auto-shown for a brand's first unconfigured outlet)
+  const firstOutletNeedsSetup = !isAdmin && outlets.length === 1 && !outlets[0].setup_completed_at;
+  const activeSetupOutletId = setupOutletId ?? (firstOutletNeedsSetup ? outlets[0].id : null);
+  const activeSetupOutlet = activeSetupOutletId
+    ? outlets.find((o) => o.id === activeSetupOutletId) ?? null
+    : null;
+
+  if (!isAdmin && activeSetupOutlet) {
+    return (
+      <OutletSetupWizardPage
+        api={api}
+        outlet={activeSetupOutlet}
+        otherOutlets={outlets.filter((o) => o.id !== activeSetupOutlet.id)}
+        onCompleted={async (updated) => {
+          setSetupOutletId(null);
+          setSelectedOutletId(updated.id);
+          await loadOwnerOutlets();
+          navigate('owner-overview');
+        }}
+        onCancel={
+          firstOutletNeedsSetup
+            ? undefined
+            : () => {
+                setSetupOutletId(null);
+              }
+        }
+      />
+    );
+  }
+
+  const inHeadOffice = !isAdmin && outlets.length >= 2 && isHoRoute(route);
+
   return (
     <>
       <CloudShell
@@ -257,14 +306,13 @@ export default function App() {
         onSelectRoute={navigate}
         onOpenSecurity={() => setSecurityOpen(true)}
         onLogout={() => void handleLogout()}
-        totalOutletsCount={adminCounts.outlets}
-        totalTenantsCount={adminCounts.tenants}
         outlets={outlets}
         selectedOutletId={selectedOutlet?.id ?? null}
         onSelectOutlet={(id) => {
           setSelectedOutletId(id);
           if (!route.startsWith('owner-')) navigate('owner-overview');
         }}
+        onSelectHeadOffice={() => navigate('ho-overview')}
         onAddOutlet={() => setShowAddOutlet(true)}
         onLinkStation={() => {
           navigate('owner-devices');
@@ -279,6 +327,22 @@ export default function App() {
             onNavigate={navigate}
             onCountsChange={setAdminCounts}
           />
+        ) : inHeadOffice ? (
+          <HeadOfficeWorkspace
+            api={api}
+            route={route as HoRouteId}
+            outlets={outlets}
+            onOpenOutlet={(oid) => {
+              setSelectedOutletId(oid);
+              navigate('owner-overview');
+            }}
+            onFinishOutletSetup={(oid) => {
+              setSelectedOutletId(oid);
+              setSetupOutletId(oid);
+            }}
+            onAddOutlet={() => setShowAddOutlet(true)}
+            onNavigate={(next) => navigate(next)}
+          />
         ) : (
           <OwnerWorkspace
             api={api}
@@ -287,13 +351,30 @@ export default function App() {
             outlets={outlets}
             selectedOutlet={selectedOutlet}
             onOutletsReload={loadOwnerOutlets}
-            showAddOutlet={showAddOutlet}
-            setShowAddOutlet={setShowAddOutlet}
+            onOpenAddOutlet={() => setShowAddOutlet(true)}
+            onStartOutletSetup={(oid) => {
+              setSelectedOutletId(oid);
+              setSetupOutletId(oid);
+            }}
             showLinkModal={showLinkModal}
             setShowLinkModal={setShowLinkModal}
           />
         )}
       </CloudShell>
+
+      {!isAdmin && (
+        <AddOutletDialog
+          api={api}
+          isOpen={showAddOutlet}
+          onClose={() => setShowAddOutlet(false)}
+          existingOutlets={outlets}
+          onCreated={async (created) => {
+            await loadOwnerOutlets();
+            setSelectedOutletId(created.id);
+            setSetupOutletId(created.id);
+          }}
+        />
+      )}
 
       <AccountSecurityDialog
         api={api}
@@ -303,7 +384,9 @@ export default function App() {
           api.announceLogout();
           setUser(null);
           setOutlets([]);
+          setOutletsLoaded(false);
           setSelectedOutletId(null);
+          setSetupOutletId(null);
         }}
       />
     </>

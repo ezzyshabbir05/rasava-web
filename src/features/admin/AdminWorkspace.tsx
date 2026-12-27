@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
@@ -14,15 +13,15 @@ import { HStack, Layout, LayoutContent, VStack } from '@astryxdesign/core/Layout
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Section } from '@astryxdesign/core/Section';
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Selector } from '@astryxdesign/core/Selector';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Switch } from '@astryxdesign/core/Switch';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { paginateData, pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useToast } from '@astryxdesign/core/Toast';
-import { Token } from '@astryxdesign/core/Token';
-import { Building2, Clock, CreditCard, Layers, MonitorSmartphone, Plus, RefreshCw, ScrollText, Search, ShieldCheck, Store } from 'lucide-react';
+import { Building2, Layers, Plus, RefreshCw, ScrollText, Search, ShieldCheck, Store } from 'lucide-react';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader.tsx';
 import { FormDialog } from '../../components/ui/FormDialog.tsx';
 import { KpiCard } from '../../components/ui/KpiCard.tsx';
@@ -334,7 +333,14 @@ export function AdminWorkspace({
         <VStack gap={0.5}>
           <Text size="sm">{formatISTDate(o.license.valid_until)}</Text>
           {o.license.allows_pos_access && (
-            <Token label={`${o.license.days_remaining}d left`} color={o.license.days_remaining <= 7 ? 'red' : 'gray'} size="sm" />
+            <HStack gap={1} vAlign="center">
+              {o.license.days_remaining <= 7 && (
+                <StatusDot variant="error" label="Expiring soon" />
+              )}
+              <Text size="xsm" color="secondary" hasTabularNumbers>
+                {o.license.days_remaining}d left
+              </Text>
+            </HStack>
           )}
         </VStack>
       ),
@@ -383,7 +389,7 @@ export function AdminWorkspace({
 
   const auditColumns: TableColumn<AuditRow>[] = [
     { key: 'created_at', header: 'Time (IST)', width: pixel(160), renderCell: (l) => <Text size="sm">{formatISTDateTime(l.created_at)}</Text> },
-    { key: 'action', header: 'Event', width: pixel(205), renderCell: (l) => <Token label={l.action} color="gray" size="sm" /> },
+    { key: 'action', header: 'Event', width: pixel(210), renderCell: (l) => <Text type="code" size="sm">{l.action}</Text> },
     { key: 'actor_role', header: 'Role', width: pixel(125), renderCell: (l) => <Text size="sm">{l.actor_role || 'SYSTEM'}</Text> },
     { key: 'ip_address', header: 'IP', width: proportional(1, { minWidth: 120 }), renderCell: (l) => <Text type="code" size="sm">{l.ip_address || '—'}</Text> },
   ];
@@ -443,18 +449,18 @@ export function AdminWorkspace({
             {route === 'admin-overview' && overview && (
               <VStack gap={5}>
                 <Grid columns={{ minWidth: 185, max: 5, repeat: 'fit' }} gap={4}>
-                  <KpiCard label="MRR" value={formatINR(overview.mrr_minor)} caption={`ARR ~${formatINR(overview.arr_minor)}`} icon={CreditCard} />
-                  <KpiCard label="Active Outlets" value={String(overview.active_outlets)} caption={`of ${overview.total_outlets}`} icon={Store} />
-                  <KpiCard label="Tenants" value={String(overview.total_tenants)} caption={`${overview.pending_activation_outlets} pending`} icon={Building2} />
-                  <KpiCard label="Expiring ≤7d / Grace" value={String(overview.expiring_in_7_days)} caption={`${overview.expired_outlets} exp · ${overview.suspended_outlets} susp`} icon={Clock} />
-                  <KpiCard label="Active Master PCs" value={String(overview.active_master_stations)} caption="Paired & live" icon={MonitorSmartphone} />
+                  <KpiCard label="MRR" value={formatINR(overview.mrr_minor)} caption={`ARR ~${formatINR(overview.arr_minor)}`} />
+                  <KpiCard label="Active Outlets" value={String(overview.active_outlets)} caption={`of ${overview.total_outlets}`} />
+                  <KpiCard label="Tenants" value={String(overview.total_tenants)} caption={`${overview.pending_activation_outlets} pending`} />
+                  <KpiCard label="Expiring ≤7d / Grace" value={String(overview.expiring_in_7_days)} caption={`${overview.expired_outlets} exp · ${overview.suspended_outlets} susp`} />
+                  <KpiCard label="Active Master PCs" value={String(overview.active_master_stations)} caption="Paired & live" />
                 </Grid>
                 <VStack gap={3}>
                   <HStack justify="between" vAlign="center" width="100%">
-                    <HStack gap={2} vAlign="center">
+                    <VStack gap={0.5}>
                       <Heading level={4}>Recent Outlets</Heading>
-                      <Badge label={String(outlets.length)} variant="neutral" />
-                    </HStack>
+                      <Text size="sm" color="secondary">{outlets.length} total outlet(s)</Text>
+                    </VStack>
                     <Button label="View All" size="sm" variant="secondary" onClick={() => onNavigate('admin-outlets')} />
                   </HStack>
                   <Section variant="section" padding={0}>
@@ -466,36 +472,38 @@ export function AdminWorkspace({
 
             {route === 'admin-outlets' && (
               <VStack gap={4}>
-                <HStack justify="between" vAlign="center" wrap="wrap" gap={3} width="100%">
-                  <SegmentedControl
-                    label="Filter outlets by status"
-                    size="sm"
-                    value={statusFilter}
-                    onChange={(v) => {
-                      setStatusFilter(v);
-                      setOutletPage(1);
-                    }}
-                  >
-                    {QUEUE_FILTERS.map((q) => (
-                      <SegmentedControlItem key={q.key} label={q.label} value={q.key} />
-                    ))}
-                  </SegmentedControl>
-                  <TextInput
-                    label="Search outlets"
-                    isLabelHidden
-                    type="search"
-                    size="sm"
-                    startIcon={Search}
-                    hasClear
-                    width={260}
-                    value={search}
-                    onChange={(v) => {
-                      setSearch(v);
-                      setOutletPage(1);
-                    }}
-                    placeholder="Trade name, brand, city, GSTIN..."
-                  />
-                </HStack>
+                <VStack gap={3} width="100%">
+                  <HStack justify="between" vAlign="end" wrap="wrap" gap={3} width="100%">
+                    <TabList
+                      value={statusFilter}
+                      hasDivider
+                      size="sm"
+                      onChange={(v) => {
+                        setStatusFilter(v);
+                        setOutletPage(1);
+                      }}
+                    >
+                      {QUEUE_FILTERS.map((q) => (
+                        <Tab key={q.key} label={q.label} value={q.key} />
+                      ))}
+                    </TabList>
+                    <TextInput
+                      label="Search outlets"
+                      isLabelHidden
+                      type="search"
+                      size="sm"
+                      startIcon={Search}
+                      hasClear
+                      width={260}
+                      value={search}
+                      onChange={(v) => {
+                        setSearch(v);
+                        setOutletPage(1);
+                      }}
+                      placeholder="Trade name, brand, city, GSTIN..."
+                    />
+                  </HStack>
+                </VStack>
                 {outlets.length === 0 ? (
                   <EmptyState title="No outlets match this queue" description="Try another filter or register a new restaurant." icon={<Icon icon={Store} size="lg" />} />
                 ) : (
@@ -544,7 +552,9 @@ export function AdminWorkspace({
                       <VStack gap={3}>
                         <HStack justify="between" vAlign="center" width="100%">
                           <Heading level={4}>{p.name}</Heading>
-                          {p.bonus_months > 0 && <Token label={`+${p.bonus_months} Free Mo`} color="green" size="sm" />}
+                          {p.bonus_months > 0 && (
+                            <Text size="sm" weight="medium" color="accent">+{p.bonus_months} Free Mo</Text>
+                          )}
                         </HStack>
                         <Heading level={2}>{formatINR(p.price_minor)}</Heading>
                         <Text color="secondary">{p.paid_months} paid + {p.bonus_months} free = {p.total_months} mo · ₹0 GST</Text>

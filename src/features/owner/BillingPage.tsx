@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
@@ -15,7 +14,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { paginateData, pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { CalendarClock, CreditCard, Receipt, Search, ShieldCheck } from 'lucide-react';
+import { Receipt, Search, ShieldCheck } from 'lucide-react';
 import {
   LicenseBadge,
   TransactionActionBadge,
@@ -203,8 +202,8 @@ export function BillingPage({
             <VStack gap={1}>
               <HStack gap={2} vAlign="center" wrap="wrap">
                 <Heading level={3}>{license.plan_name || 'No Active Plan'}</Heading>
-                <LicenseBadge status={license.status} />
-                {license.plan_code && <Badge label={license.plan_code} variant="neutral" />}
+                <LicenseBadge status={license.status} emphasis="hero" />
+                {license.plan_code && <Text type="code" size="sm" color="secondary">{license.plan_code}</Text>}
               </HStack>
               <Text size="sm" color="secondary">
                 Unlimited Master PC, Secondary PCs, Captain &amp; KDS devices · Managed directly by Rasava Admin
@@ -267,24 +266,30 @@ export function BillingPage({
             <MetadataListItem label="Billing Entity">
               {outlet.legal_name}
             </MetadataListItem>
+            <MetadataListItem label="GSTIN">
+              {outlet.gstin || 'Not registered / Optional'}
+            </MetadataListItem>
+            <MetadataListItem label="Address">
+              {outlet.address_line1}, {outlet.city}, {outlet.state_name} - {outlet.pincode}
+            </MetadataListItem>
           </MetadataList>
         </VStack>
       </Card>
 
       {/* Summary KPIs */}
       <Grid columns={{ minWidth: 200, max: 3, repeat: 'fit' }} gap={4}>
-        <KpiCard label="Total Billed (Lifetime)" value={formatINR(lifetimePaidMinor)} icon={CreditCard} />
-        <KpiCard label="Valid Receipts Issued" value={String(receiptsCount)} icon={Receipt} />
-        <KpiCard label="Next Renewal Date" value={formatISTDate(license.valid_until)} icon={CalendarClock} />
+        <KpiCard label="Total Billed (Lifetime)" value={formatINR(lifetimePaidMinor)} />
+        <KpiCard label="Valid Receipts Issued" value={String(receiptsCount)} />
+        <KpiCard label="Next Renewal Date" value={formatISTDate(license.valid_until)} />
       </Grid>
 
       {/* Billing History & Receipts */}
       <VStack gap={3}>
         <HStack justify="between" vAlign="center" wrap="wrap" gap={3}>
-          <HStack gap={2} vAlign="center">
+          <VStack gap={0.5}>
             <Heading level={4}>Billing History &amp; Receipts</Heading>
-            <Badge label={String(filteredHistory.length)} variant="neutral" />
-          </HStack>
+            <Text size="sm" color="secondary">{filteredHistory.length} record(s)</Text>
+          </VStack>
 
           <HStack gap={2} wrap="wrap" vAlign="center">
             <SegmentedControl
@@ -342,24 +347,9 @@ export function BillingPage({
         )}
       </VStack>
 
-      {/* Billed-to Compliance Footer */}
-      <Card variant="muted" padding={4}>
-        <VStack gap={2}>
-          <Text type="label" size="xsm" color="secondary" weight="semibold">
-            BILLING DETAILS
-          </Text>
-          <MetadataList columns="multi">
-            <MetadataListItem label="Legal Name">{outlet.legal_name}</MetadataListItem>
-            <MetadataListItem label="GSTIN">{outlet.gstin || 'Not registered / Optional'}</MetadataListItem>
-            <MetadataListItem label="Address">
-              {outlet.address_line1}, {outlet.city}, {outlet.state_name} - {outlet.pincode}
-            </MetadataListItem>
-          </MetadataList>
-          <Text type="supporting" size="xsm" color="secondary">
-            Need to renew, switch plans, or update legal billing details? Contact Rasava Support — changes are applied directly by our team and reflected here immediately.
-          </Text>
-        </VStack>
-      </Card>
+      <Text type="supporting" size="xsm" color="secondary">
+        Need to renew, switch plans, or update legal billing details? Contact Rasava Support — changes are applied directly by our team and reflected here immediately.
+      </Text>
     </VStack>
   );
 }

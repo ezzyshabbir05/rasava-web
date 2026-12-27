@@ -15,8 +15,28 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Suppress Astryx ephemeral arrow-key navigation hint popovers */
-  [popover="manual"][role="none"]:has(> span[aria-hidden="true"] kbd) {
-    display: none !important;
+  form {
+    width: 100%;
+  }
+
+  @media print {
+    body * {
+      visibility: hidden;
+    }
+
+    [data-printable-receipt="true"],
+    [data-printable-receipt="true"] * {
+      visibility: visible;
+    }
+
+    [data-printable-receipt="true"] {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      margin: 0;
+      padding: var(--spacing-6, 24px);
+      background: var(--color-background-surface, #fff);
+      box-shadow: none;
+    }
   }
 }

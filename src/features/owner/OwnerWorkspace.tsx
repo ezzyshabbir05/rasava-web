@@ -11,34 +11,32 @@ import { HStack, Layout, LayoutContent, VStack } from '@astryxdesign/core/Layout
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Section } from '@astryxdesign/core/Section';
+import { Selector } from '@astryxdesign/core/Selector';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useToast } from '@astryxdesign/core/Toast';
-import { Token } from '@astryxdesign/core/Token';
 import {
-  CalendarClock,
   CheckCircle2,
   Circle,
   Lock,
-  MonitorSmartphone,
   RefreshCw,
-  ShieldCheck,
   Store,
 } from 'lucide-react';
 import { ReceiptDialog } from '../../components/ReceiptDialog.tsx';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader.tsx';
-import { FormDialog } from '../../components/ui/FormDialog.tsx';
 import { KpiCard } from '../../components/ui/KpiCard.tsx';
 import {
   ApiError,
-  INDIA_GST_STATES,
   LicenseBadge,
+  OUTLET_TYPE_OPTIONS,
   formatISTDate,
   type LicenseSummary,
   type LicenseTransactionDto,
   type MasterStationDetailResponse,
   type OutletDto,
   type OutletReadiness,
+  type OutletType,
   type RasavaApiClient,
   type ReceiptDto,
 } from '../../lib/index.ts';
@@ -58,8 +56,8 @@ export function OwnerWorkspace({
   outlets,
   selectedOutlet,
   onOutletsReload,
-  showAddOutlet,
-  setShowAddOutlet,
+  onOpenAddOutlet,
+  onStartOutletSetup,
   showLinkModal,
   setShowLinkModal,
 }: {
@@ -69,8 +67,8 @@ export function OwnerWorkspace({
   outlets: OutletDto[];
   selectedOutlet: OutletDto | null;
   onOutletsReload: () => Promise<void>;
-  showAddOutlet: boolean;
-  setShowAddOutlet: (open: boolean) => void;
+  onOpenAddOutlet: () => void;
+  onStartOutletSetup: (outletId: string) => void;
   showLinkModal: boolean;
   setShowLinkModal: (open: boolean) => void;
 }) {
@@ -81,8 +79,11 @@ export function OwnerWorkspace({
   const [readiness, setReadiness] = useState<OutletReadiness | null>(null);
   const [openReceipt, setOpenReceipt] = useState<ReceiptDto | null>(null);
 
-  // Outlet profile edit (Trade/Address/Phone — Legal Name & existing GSTIN are Admin-only)
+  // Outlet profile edit (Trade/Address/Phone/Format/Menu mode — Legal Name & established GSTIN locked after setup)
   const [editTrade, setEditTrade] = useState('');
+  const [editLegal, setEditLegal] = useState('');
+  const [editGstin, setEditGstin] = useState('');
+  const [editType, setEditType] = useState<OutletType>('DINE_IN');
   const [editAddress, setEditAddress] = useState('');
   const [editCity, setEditCity] = useState('');
   const [editState, setEditState] = useState('');
@@ -91,17 +92,6 @@ export function OwnerWorkspace({
   const [editFssai, setEditFssai] = useState('');
   const [editCutoff, setEditCutoff] = useState(4);
   const [editBusy, setEditBusy] = useState(false);
-
-  // Add outlet modal
-  const [newName, setNewName] = useState('');
-  const [newLegal, setNewLegal] = useState('');
-  const [newGstin, setNewGstin] = useState('');
-  const [newAddress, setNewAddress] = useState('');
-  const [newCity, setNewCity] = useState('');
-  const [newState, setNewState] = useState('Karnataka');
-  const [newPin, setNewPin] = useState('');
-  const [newPhone, setNewPhone] = useState('');
-  const [modalBusy, setModalBusy] = useState(false);
 
   const loadOutlet = useCallback(async (oid: string) => {
     try {
@@ -123,6 +113,9 @@ export function OwnerWorkspace({
     if (selectedOutlet) {
       void loadOutlet(selectedOutlet.id);
       setEditTrade(selectedOutlet.trade_name);
+      setEditLegal(selectedOutlet.legal_name);
+      setEditGstin(selectedOutlet.gstin || '');
+      setEditType(selectedOutlet.outlet_type);
       setEditAddress(selectedOutlet.address_line1);
       setEditCity(selectedOutlet.city);
       setEditState(selectedOutlet.state_name);
@@ -137,39 +130,7 @@ export function OwnerWorkspace({
   const activeLic = license ?? selectedOutlet?.license ?? null;
   const activeReadiness = readiness ?? selectedOutlet?.readiness ?? null;
   const readyForPairing = Boolean(activeReadiness?.ready_for_pairing);
-
-  async function handleAddOutlet() {
-    setModalBusy(true);
-    try {
-      await api.request('/api/v1/outlets', {
-        method: 'POST',
-        body: JSON.stringify({
-          trade_name: newName,
-          legal_name: newLegal || newName,
-          gstin: newGstin.trim() || undefined,
-          address_line1: newAddress,
-          city: newCity,
-          state_name: newState,
-          pincode: newPin,
-          phone: newPhone,
-        }),
-      });
-      setShowAddOutlet(false);
-      setNewName('');
-      setNewLegal('');
-      setNewGstin('');
-      setNewAddress('');
-      setNewCity('');
-      setNewPin('');
-      setNewPhone('');
-      await onOutletsReload();
-      toast({ type: 'info', body: 'Outlet created (Pending Activation).' });
-    } catch (err) {
-      toast({ type: 'error', body: err instanceof ApiError ? err.message : 'Failed to add outlet' });
-    } finally {
-      setModalBusy(false);
-    }
-  }
+  const complianceLocked = Boolean(selectedOutlet?.setup_completed_at);
 
   async function handleSaveProfile(e: FormEvent) {
     e.preventDefault();
@@ -180,6 +141,13 @@ export function OwnerWorkspace({
         method: 'PATCH',
         body: JSON.stringify({
           trade_name: editTrade,
+          ...(!complianceLocked
+            ? {
+                legal_name: editLegal,
+                gstin: editGstin.trim() || undefined,
+              }
+            : {}),
+          outlet_type: editType,
           address_line1: editAddress,
           city: editCity,
           state_name: editState,
@@ -189,7 +157,7 @@ export function OwnerWorkspace({
           day_cutoff_hour: editCutoff,
         }),
       });
-      await onOutletsReload();
+      await Promise.all([onOutletsReload(), loadOutlet(selectedOutlet.id)]);
       toast({ type: 'info', body: 'Outlet profile saved.' });
     } catch (err) {
       toast({ type: 'error', body: err instanceof ApiError ? err.message : 'Save failed' });
@@ -205,7 +173,7 @@ export function OwnerWorkspace({
           title="No Outlets Yet"
           description="Create your first restaurant outlet to begin."
           icon={<Icon icon={Store} size="lg" />}
-          actions={<Button label="Add Outlet" variant="primary" onClick={() => setShowAddOutlet(true)} />}
+          actions={<Button label="Add Outlet" variant="primary" onClick={onOpenAddOutlet} />}
         />
       </Center>
     );
@@ -219,8 +187,17 @@ export function OwnerWorkspace({
       label: string;
       detail: string;
       cta: string;
-      target: OwnerRouteId;
+      onAction: () => void;
     }> = [
+      {
+        done: activeReadiness.setup_completed,
+        label: 'Complete Outlet Setup',
+        detail: activeReadiness.setup_completed
+          ? `${activeReadiness.enabled_channels_count} order channel(s) configured`
+          : 'Confirm outlet format, compliance profile, billing & channels.',
+        cta: 'Setup Wizard',
+        onAction: () => onStartOutletSetup(selectedOutlet.id),
+      },
       {
         done: activeReadiness.license_active,
         label: 'Activate Outlet License',
@@ -228,17 +205,17 @@ export function OwnerWorkspace({
           ? `${activeLic.plan_name || 'Active plan'} · ${activeLic.days_remaining}d left`
           : 'Contact Rasava Admin to activate POS billing.',
         cta: 'Billing',
-        target: 'owner-license',
+        onAction: () => onNavigate('owner-license'),
       },
       {
         done: activeReadiness.active_staff_count > 0,
-        label: 'Add at least 1 Staff User (PIN / Password)',
+        label: 'Assign at least 1 Staff User',
         detail:
           activeReadiness.active_staff_count > 0
             ? `${activeReadiness.active_staff_count} active staff assigned`
             : 'Required so staff can sign in to the POS terminal.',
-        cta: 'Staff & PINs',
-        target: 'owner-staff',
+        cta: 'Staff',
+        onAction: () => onNavigate('owner-staff'),
       },
       {
         done: activeReadiness.active_menu_items_count > 0,
@@ -246,21 +223,23 @@ export function OwnerWorkspace({
         label: 'Add Menu Items',
         detail:
           activeReadiness.active_menu_items_count > 0
-            ? `${activeReadiness.active_menu_items_count} active dish(es) ready`
+            ? `${activeReadiness.active_menu_items_count} active dish(es) available`
             : 'Optional before linking — can also be added right after.',
         cta: 'Menu',
-        target: 'owner-menu',
+        onAction: () => onNavigate('owner-menu'),
       },
       {
         done: activeReadiness.active_tables_count > 0,
-        optional: true,
+        optional: !activeReadiness.tables_recommended,
         label: 'Configure Floor Areas & Dining Tables',
         detail:
           activeReadiness.active_tables_count > 0
             ? `${activeReadiness.active_tables_count} table(s) configured`
-            : 'Optional for takeaway / QSR outlets.',
+            : activeReadiness.tables_recommended
+              ? 'Recommended for dine-in service.'
+              : 'Optional for this outlet format.',
         cta: 'Floorplan',
-        target: 'owner-floorplan',
+        onAction: () => onNavigate('owner-floorplan'),
       },
     ];
 
@@ -276,11 +255,15 @@ export function OwnerWorkspace({
                   : 'Complete the required steps below before linking your Master Billing PC.'}
               </Text>
             </VStack>
-            <Token
-              label={readyForPairing ? 'Ready to Link' : 'Setup Required'}
-              color={readyForPairing ? 'green' : 'yellow'}
-              size="sm"
-            />
+            <HStack gap={1.5} vAlign="center">
+              <StatusDot
+                variant={readyForPairing ? 'success' : 'warning'}
+                label={readyForPairing ? 'Ready to Link' : 'Setup Required'}
+              />
+              <Text size="sm" weight="medium">
+                {readyForPairing ? 'Ready to Link' : 'Setup Required'}
+              </Text>
+            </HStack>
           </HStack>
           <VStack gap={2} width="100%">
             {steps.map((s) => (
@@ -294,7 +277,7 @@ export function OwnerWorkspace({
                   <VStack gap={0}>
                     <HStack gap={1.5} vAlign="center">
                       <Text size="sm" weight={s.done ? 'medium' : 'semibold'}>{s.label}</Text>
-                      {s.optional && <Token label="Optional" color="gray" size="sm" />}
+                      {s.optional && <Text size="xsm" color="secondary">(Optional)</Text>}
                     </HStack>
                     <Text type="supporting" size="xsm" color="secondary">{s.detail}</Text>
                   </VStack>
@@ -303,7 +286,7 @@ export function OwnerWorkspace({
                   label={s.done ? `View ${s.cta}` : `Set up ${s.cta}`}
                   size="sm"
                   variant={s.done || s.optional ? 'ghost' : 'secondary'}
-                  onClick={() => onNavigate(s.target)}
+                  onClick={s.onAction}
                 />
               </HStack>
             ))}
@@ -336,20 +319,35 @@ export function OwnerWorkspace({
         }
         content={
           <LayoutContent padding={5}>
+            <VStack gap={5} width="100%">
+            {!selectedOutlet.setup_completed_at && (
+              <Banner
+                status="info"
+                title="Finish Outlet Setup"
+                description="Confirm this outlet's format, compliance profile, billing mode, and active order channels before linking a Master Station."
+                endContent={
+                  <Button
+                    label="Resume Setup"
+                    size="sm"
+                    variant="primary"
+                    onClick={() => onStartOutletSetup(selectedOutlet.id)}
+                  />
+                }
+              />
+            )}
+
             {route === 'owner-overview' && (
-              <VStack gap={5}>
+              <VStack gap={5} width="100%">
                 <Grid columns={{ minWidth: 200, max: 4, repeat: 'fit' }} gap={4}>
                   <KpiCard
                     label="License Status"
-                    valueNode={<LicenseBadge status={activeLic.status} />}
+                    valueNode={<LicenseBadge status={activeLic.status} emphasis="hero" />}
                     caption={activeLic.plan_name || 'No active plan'}
-                    icon={ShieldCheck}
                   />
                   <KpiCard
                     label="Valid Until (IST)"
                     value={formatISTDate(activeLic.valid_until)}
                     caption={activeLic.allows_pos_access ? `${activeLic.days_remaining}d left` : 'Activation required'}
-                    icon={CalendarClock}
                   />
                   <KpiCard
                     label="Master Station"
@@ -359,13 +357,11 @@ export function OwnerWorkspace({
                         ? station.hostname || station.display_name
                         : 'Open Master Station to link'
                     }
-                    icon={MonitorSmartphone}
                   />
                   <KpiCard
-                    label="Total Outlets"
-                    value={String(outlets.length)}
-                    caption="Local LAN devices unlimited"
-                    icon={Store}
+                    label="Format"
+                    value={OUTLET_TYPE_OPTIONS.find((o) => o.value === selectedOutlet.outlet_type)?.label || selectedOutlet.outlet_type}
+                    caption={`${activeReadiness?.enabled_channels_count ?? 0} channel(s) enabled`}
                   />
                 </Grid>
                 {!activeLic.allows_pos_access && (
@@ -404,30 +400,51 @@ export function OwnerWorkspace({
               />
             )}
 
-            {route === 'owner-menu' && <MenuPanel api={api} outletId={selectedOutlet.id} />}
+            {route === 'owner-menu' && (
+              <MenuPanel
+                api={api}
+                outletId={selectedOutlet.id}
+                outlets={outlets}
+              />
+            )}
             {route === 'owner-floorplan' && <FloorplanPanel api={api} outletId={selectedOutlet.id} />}
-            {route === 'owner-staff' && <StaffPanel api={api} outletId={selectedOutlet.id} />}
-            {route === 'owner-billing' && <BillingSettingsPanel api={api} outletId={selectedOutlet.id} />}
+            {route === 'owner-staff' && (
+              <StaffPanel
+                api={api}
+                outletId={selectedOutlet.id}
+                scope="outlet"
+                outlets={outlets}
+              />
+            )}
+            {route === 'owner-billing' && (
+              <BillingSettingsPanel
+                api={api}
+                outletId={selectedOutlet.id}
+                onSettingsChanged={() => void loadOutlet(selectedOutlet.id)}
+              />
+            )}
 
             {route === 'owner-settings' && (
               <Section maxWidth={720} padding={0}>
                 <VStack gap={4}>
-                  <Card padding={4}>
-                    <VStack gap={2}>
-                      <HStack gap={2} vAlign="center">
-                        <Icon icon={Lock} size="sm" color="secondary" />
-                        <Heading level={5}>Locked Compliance Fields (Support / Admin Only)</Heading>
-                      </HStack>
-                      <MetadataList columns="multi">
-                        <MetadataListItem label="Legal Name">{selectedOutlet.legal_name}</MetadataListItem>
-                        <MetadataListItem label="GSTIN">{selectedOutlet.gstin || 'Not set'}</MetadataListItem>
-                        <MetadataListItem label="Outlet Code">{selectedOutlet.outlet_code}</MetadataListItem>
-                      </MetadataList>
-                      <Text size="sm" color="secondary">
-                        Legal Name and established GSTIN can only be updated by Rasava Support after verification.
-                      </Text>
-                    </VStack>
-                  </Card>
+                  {complianceLocked && (
+                    <Section variant="muted" padding={4}>
+                      <VStack gap={2}>
+                        <HStack gap={2} vAlign="center">
+                          <Icon icon={Lock} size="sm" color="secondary" />
+                          <Heading level={5}>Locked Compliance Fields (Support / Admin Only)</Heading>
+                        </HStack>
+                        <MetadataList columns="multi">
+                          <MetadataListItem label="Legal Name">{selectedOutlet.legal_name}</MetadataListItem>
+                          <MetadataListItem label="GSTIN">{selectedOutlet.gstin || 'Not set'}</MetadataListItem>
+                          <MetadataListItem label="Outlet Code">{selectedOutlet.outlet_code}</MetadataListItem>
+                        </MetadataList>
+                        <Text size="sm" color="secondary">
+                          Legal Name and established GSTIN are locked after outlet setup and can only be updated by Rasava Support.
+                        </Text>
+                      </VStack>
+                    </Section>
+                  )}
 
                   <Card padding={5}>
                     <form onSubmit={handleSaveProfile}>
@@ -436,6 +453,18 @@ export function OwnerWorkspace({
                           <Heading level={4}>Operational Profile</Heading>
                           <Grid columns={{ minWidth: 220, max: 2, repeat: 'fit' }} gap={3}>
                             <TextInput label="Trade Name" isRequired value={editTrade} onChange={setEditTrade} />
+                            {!complianceLocked && (
+                              <TextInput label="Legal Name" isRequired value={editLegal} onChange={setEditLegal} />
+                            )}
+                            {!complianceLocked && (
+                              <TextInput label="GSTIN" isOptional value={editGstin} onChange={(v) => setEditGstin(v.toUpperCase())} />
+                            )}
+                            <Selector
+                              label="Outlet Format"
+                              options={OUTLET_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                              value={editType}
+                              onChange={(v) => v && setEditType(v as OutletType)}
+                            />
                             <TextInput label="Phone" isRequired value={editPhone} onChange={setEditPhone} />
                             <TextInput label="FSSAI (14 digits)" isOptional value={editFssai} onChange={setEditFssai} />
                             <NumberInput label="Day Cutoff Hour (AM IST)" value={editCutoff} onChange={(v) => setEditCutoff(v ?? 4)} min={0} max={12} />
@@ -456,38 +485,10 @@ export function OwnerWorkspace({
                 </VStack>
               </Section>
             )}
+            </VStack>
           </LayoutContent>
         }
       />
-
-      {/* Add Outlet Modal */}
-      <FormDialog
-        isOpen={showAddOutlet}
-        onClose={() => setShowAddOutlet(false)}
-        title="Add New Outlet"
-        subtitle="Starts Pending Activation (no free trial)."
-        width={520}
-        submitLabel="Create Outlet"
-        isSubmitting={modalBusy}
-        onSubmit={() => void handleAddOutlet()}
-      >
-        <FormLayout>
-          <VStack gap={3} width="100%">
-            <Grid columns={{ minWidth: 200, max: 2, repeat: 'fit' }} gap={3}>
-              <TextInput label="Trade Name" isRequired value={newName} onChange={setNewName} />
-              <TextInput label="Legal Name" isRequired value={newLegal} onChange={setNewLegal} />
-              <TextInput label="GSTIN" isOptional value={newGstin} onChange={(v) => { const c = v.toUpperCase(); setNewGstin(c); if (INDIA_GST_STATES[c.slice(0, 2)]) setNewState(INDIA_GST_STATES[c.slice(0, 2)]); }} />
-              <TextInput label="Phone" isRequired value={newPhone} onChange={setNewPhone} />
-            </Grid>
-            <TextInput label="Address" isRequired value={newAddress} onChange={setNewAddress} />
-            <Grid columns={{ minWidth: 140, max: 3, repeat: 'fit' }} gap={3}>
-              <TextInput label="City" isRequired value={newCity} onChange={setNewCity} />
-              <TextInput label="State" isRequired value={newState} onChange={setNewState} />
-              <TextInput label="Pincode" isRequired value={newPin} onChange={setNewPin} />
-            </Grid>
-          </VStack>
-        </FormLayout>
-      </FormDialog>
 
       <ReceiptDialog receipt={openReceipt} onClose={() => setOpenReceipt(null)} />
     </>

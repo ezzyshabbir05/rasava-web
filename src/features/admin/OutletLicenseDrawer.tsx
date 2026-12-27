@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
@@ -12,15 +13,14 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Section } from '@astryxdesign/core/Section';
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Switch } from '@astryxdesign/core/Switch';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { paginateData, pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useToast } from '@astryxdesign/core/Toast';
-import { Token } from '@astryxdesign/core/Token';
 import { Activity, Receipt, ShieldAlert } from 'lucide-react';
 import { FormDialog } from '../../components/ui/FormDialog.tsx';
 import { SidePane } from '../../components/ui/SidePane.tsx';
@@ -456,7 +456,7 @@ export function OutletLicenseDrawer({
       key: 'action',
       header: 'Event',
       width: pixel(190),
-      renderCell: (l) => <Token label={l.action} color="gray" size="sm" />,
+      renderCell: (l) => <Text type="code" size="sm">{l.action}</Text>,
     },
     {
       key: 'actor_role',
@@ -536,17 +536,17 @@ export function OutletLicenseDrawer({
               </MetadataList>
             </Card>
 
-            <SegmentedControl
-              label="Outlet management section"
-              size="sm"
+            <TabList
               value={drawerTab}
+              hasDivider
+              size="sm"
               onChange={(v) => setDrawerTab(v as DrawerTab)}
             >
-              <SegmentedControlItem label="License & Billing" value="license" />
-              <SegmentedControlItem label={`Payments (${detail.history.length})`} value="payments" />
-              <SegmentedControlItem label="Master Station" value="sync" />
-              <SegmentedControlItem label="Audit Log" value="audit" />
-            </SegmentedControl>
+              <Tab label="License & Billing" value="license" />
+              <Tab label={`Payments (${detail.history.length})`} value="payments" />
+              <Tab label="Master Station" value="sync" />
+              <Tab label="Audit Log" value="audit" />
+            </TabList>
 
                   {drawerTab === 'license' && (
                     <VStack gap={4}>
@@ -746,19 +746,16 @@ export function OutletLicenseDrawer({
 
       <ReceiptDialog receipt={receipt} onClose={() => setReceipt(null)} />
 
-      <FormDialog
+      <AlertDialog
         isOpen={confirmSuspend}
-        onClose={() => setConfirmSuspend(false)}
+        onOpenChange={setConfirmSuspend}
         title="Confirm Suspension"
-        subtitle="This immediately blocks POS license renewals and rejects any pending pairing approvals."
-        width={440}
-        submitLabel="Confirm Suspend"
-        submitVariant="destructive"
-        isSubmitting={busy}
-        onSubmit={() => void handleSuspend()}
-      >
-        <Banner status="error" title="Reason" description={suspendReason} />
-      </FormDialog>
+        description={`Reason: ${suspendReason}. This immediately blocks POS license renewals and rejects any pending pairing approvals.`}
+        actionLabel="Confirm Suspend"
+        actionVariant="destructive"
+        isActionLoading={busy}
+        onAction={() => void handleSuspend()}
+      />
 
       <FormDialog
         isOpen={Boolean(voidTarget)}

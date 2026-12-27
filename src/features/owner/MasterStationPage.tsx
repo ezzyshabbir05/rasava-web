@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Badge } from '@astryxdesign/core/Badge';
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
@@ -243,8 +243,10 @@ export function MasterStationPage({
             <VStack gap={1}>
               <HStack gap={2} vAlign="center" wrap="wrap">
                 <Heading level={3}>{station?.display_name || 'Main Billing Counter'}</Heading>
-                <StationStatusBadge status={station?.status || outlet.master_station_status} />
-                <Badge label={station?.station_code || outlet.master_station_code} variant="neutral" />
+                <StationStatusBadge status={station?.status || outlet.master_station_status} emphasis="hero" />
+                <Text type="code" size="sm" color="secondary">
+                  {station?.station_code || outlet.master_station_code}
+                </Text>
               </HStack>
               <Text size="sm" color="secondary">
                 Permanent outlet Station ID — stays the same even if this PC is revoked and re-linked.
@@ -317,18 +319,9 @@ export function MasterStationPage({
                   : `No billing PC is currently linked to ${outlet.trade_name}.`}
               </Text>
               <HStack gap={4} wrap="wrap">
-                <HStack gap={1.5} vAlign="center">
-                  <Badge label="1" variant="neutral" />
-                  <Text size="sm">Open Rasava Orbit on the billing PC</Text>
-                </HStack>
-                <HStack gap={1.5} vAlign="center">
-                  <Badge label="2" variant="neutral" />
-                  <Text size="sm">Copy the 6-character link code shown on screen</Text>
-                </HStack>
-                <HStack gap={1.5} vAlign="center">
-                  <Badge label="3" variant="neutral" />
-                  <Text size="sm">Approve to link instantly</Text>
-                </HStack>
+                <Text size="sm">1. Open Rasava Orbit on the billing PC</Text>
+                <Text size="sm">2. Copy the 6-character link code shown on screen</Text>
+                <Text size="sm">3. Approve to link instantly</Text>
               </HStack>
             </VStack>
           )}
@@ -346,10 +339,10 @@ export function MasterStationPage({
 
       {/* Connection History Table */}
       <VStack gap={3}>
-        <HStack gap={2} vAlign="center">
+        <VStack gap={0.5}>
           <Heading level={4}>Connection History</Heading>
-          <Badge label={String(events.length)} variant="neutral" />
-        </HStack>
+          <Text size="sm" color="secondary">{events.length} event(s)</Text>
+        </VStack>
         {events.length === 0 ? (
           <EmptyState
             title="No connection events yet"
@@ -499,22 +492,17 @@ export function MasterStationPage({
         </FormLayout>
       </FormDialog>
 
-      {/* Revoke Confirmation Dialog */}
-      <FormDialog
+      {/* Revoke Confirmation AlertDialog */}
+      <AlertDialog
         isOpen={revokeOpen}
-        onClose={() => setRevokeOpen(false)}
+        onOpenChange={setRevokeOpen}
         title={`Revoke ${station?.station_code || 'Master Station'}?`}
-        subtitle="Signs out the active billing PC immediately."
-        width={440}
-        submitLabel="Revoke Access"
-        submitVariant="destructive"
-        isSubmitting={revokeBusy}
-        onSubmit={() => void handleRevoke()}
-      >
-        <Text size="sm" color="secondary">
-          Your order history and permanent Station ID ({station?.station_code}) remain intact. When you re-link the same PC later, Rasava Cloud recognizes it automatically.
-        </Text>
-      </FormDialog>
+        description={`Signs out the active billing PC immediately. Your order history and permanent Station ID (${station?.station_code}) remain intact. When you re-link the same PC later, Rasava Cloud recognizes it automatically.`}
+        actionLabel="Revoke Access"
+        actionVariant="destructive"
+        isActionLoading={revokeBusy}
+        onAction={() => void handleRevoke()}
+      />
     </VStack>
   );
 }

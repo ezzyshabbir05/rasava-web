@@ -1,4 +1,3 @@
-import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
@@ -73,7 +72,7 @@ export function MasterStationAdminTab({
                 <Heading level={5}>
                   {masterStation?.display_name || 'Main Billing Counter'}
                 </Heading>
-                <Badge label={masterStation?.station_code || '—'} variant="neutral" />
+                <Text type="code" size="sm" color="secondary">{masterStation?.station_code || '—'}</Text>
                 <StationStatusBadge status={masterStation?.status || 'UNPAIRED'} />
               </HStack>
               <Text size="sm" color="secondary">
@@ -142,10 +141,10 @@ export function MasterStationAdminTab({
       </Section>
 
       <VStack gap={2}>
-        <HStack gap={2} vAlign="center">
+        <VStack gap={0.5}>
           <Heading level={5}>Station Lifecycle History</Heading>
-          <Badge label={String(stationEvents.length)} variant="neutral" />
-        </HStack>
+          <Text size="sm" color="secondary">{stationEvents.length} event(s)</Text>
+        </VStack>
         {stationEvents.length === 0 ? (
           <Text color="secondary" size="sm">No connection events yet.</Text>
         ) : (

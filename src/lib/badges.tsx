@@ -1,70 +1,112 @@
-import { Token } from '@astryxdesign/core/Token';
+import { Badge } from '@astryxdesign/core/Badge';
+import { HStack } from '@astryxdesign/core/Layout';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { Text } from '@astryxdesign/core/Text';
 import type { LicenseStatus, StationStatus } from './types.ts';
 import { licenseStatusLabel } from './format.ts';
 
-type TokenColor =
-  | 'default'
-  | 'red'
-  | 'orange'
-  | 'yellow'
-  | 'green'
-  | 'teal'
-  | 'cyan'
-  | 'blue'
-  | 'purple'
-  | 'pink'
-  | 'gray';
+type DotVariant = 'success' | 'warning' | 'error' | 'accent' | 'neutral';
+type BadgeVariant = 'neutral' | 'info' | 'success' | 'warning' | 'error';
 
-function licenseStatusColor(status: LicenseStatus): TokenColor {
+function licenseDotVariant(status: LicenseStatus): DotVariant {
   switch (status) {
     case 'ACTIVE':
-      return 'green';
+      return 'success';
     case 'PENDING_ACTIVATION':
-      return 'blue';
+      return 'accent';
     case 'GRACE_PERIOD':
-      return 'yellow';
+      return 'warning';
     case 'EXPIRED':
-      return 'red';
     case 'SUSPENDED':
-      return 'purple';
+      return 'error';
     case 'CANCELLED':
-      return 'gray';
+      return 'neutral';
   }
 }
 
-export function LicenseBadge({ status }: { status: LicenseStatus }) {
-  return <Token label={licenseStatusLabel(status)} color={licenseStatusColor(status)} size="sm" />;
+function licenseBadgeVariant(status: LicenseStatus): BadgeVariant {
+  switch (status) {
+    case 'ACTIVE':
+      return 'success';
+    case 'PENDING_ACTIVATION':
+      return 'info';
+    case 'GRACE_PERIOD':
+      return 'warning';
+    case 'EXPIRED':
+    case 'SUSPENDED':
+      return 'error';
+    case 'CANCELLED':
+      return 'neutral';
+  }
 }
 
-export function StationStatusBadge({ status }: { status: StationStatus | string }) {
+export function LicenseBadge({
+  status,
+  emphasis = 'row',
+}: {
+  status: LicenseStatus;
+  emphasis?: 'row' | 'hero';
+}) {
+  const label = licenseStatusLabel(status);
+  if (emphasis === 'hero' || status === 'PENDING_ACTIVATION' || status === 'EXPIRED' || status === 'SUSPENDED') {
+    return <Badge label={label} variant={licenseBadgeVariant(status)} />;
+  }
+  return (
+    <HStack gap={1.5} vAlign="center">
+      <StatusDot variant={licenseDotVariant(status)} label={label} />
+      <Text size="sm">{label}</Text>
+    </HStack>
+  );
+}
+
+export function StationStatusBadge({
+  status,
+  emphasis = 'row',
+}: {
+  status: StationStatus | string;
+  emphasis?: 'row' | 'hero';
+}) {
   const norm = status.toUpperCase();
-  const color: TokenColor = norm === 'ACTIVE' ? 'green' : norm === 'UNPAIRED' ? 'gray' : 'red';
-  const label = norm === 'ACTIVE' ? 'Active' : norm === 'UNPAIRED' ? 'Unpaired' : 'Revoked';
-  return <Token label={label} color={color} size="sm" />;
+  const label = norm === 'ACTIVE' ? 'Live' : norm === 'UNPAIRED' ? 'Unpaired' : 'Revoked';
+  const dotVariant: DotVariant = norm === 'ACTIVE' ? 'success' : norm === 'UNPAIRED' ? 'neutral' : 'error';
+  const badgeVariant: BadgeVariant = norm === 'ACTIVE' ? 'success' : norm === 'UNPAIRED' ? 'neutral' : 'error';
+
+  if (emphasis === 'hero') {
+    return <Badge label={label} variant={badgeVariant} />;
+  }
+  return (
+    <HStack gap={1.5} vAlign="center">
+      <StatusDot variant={dotVariant} label={label} />
+      <Text size="sm">{label}</Text>
+    </HStack>
+  );
 }
 
 export function StationEventBadge({ eventType }: { eventType: string }) {
   const norm = eventType.toUpperCase();
-  const color: TokenColor =
+  const variant: DotVariant =
     norm === 'LINKED'
-      ? 'green'
+      ? 'success'
       : norm === 'REPLACED'
-        ? 'orange'
+        ? 'warning'
         : norm === 'REVOKED'
-          ? 'red'
-          : norm === 'UNLINKED'
-            ? 'gray'
-            : norm === 'RENAMED'
-              ? 'blue'
-              : 'default';
+          ? 'error'
+          : norm === 'RENAMED'
+            ? 'accent'
+            : 'neutral';
   const label = norm.charAt(0) + norm.slice(1).toLowerCase().replaceAll('_', ' ');
-  return <Token label={label} color={color} size="sm" />;
+  return (
+    <HStack gap={1.5} vAlign="center">
+      <StatusDot variant={variant} label={label} />
+      <Text size="sm">{label}</Text>
+    </HStack>
+  );
 }
 
 export function ReceiptStatusBadge({ isVoided, isComp }: { isVoided: boolean; isComp: boolean }) {
-  const label = isVoided ? 'VOIDED' : isComp ? 'COMP' : 'PAID';
-  const color: TokenColor = isVoided ? 'red' : isComp ? 'blue' : 'green';
-  return <Token label={label} color={color} size="sm" />;
+  if (isVoided) return <Badge label="VOIDED" variant="error" />;
+  if (isComp) return <Badge label="COMP" variant="info" />;
+  return <Badge label="PAID" variant="success" />;
 }
 
 export function TransactionActionBadge({
@@ -77,30 +119,36 @@ export function TransactionActionBadge({
   isComp?: boolean;
 }) {
   const norm = action.toUpperCase();
-  if (isVoided) return <Token label={`${norm} (VOID)`} color="red" size="sm" />;
-  if (isComp) return <Token label="COMP" color="blue" size="sm" />;
-  const color: TokenColor =
-    norm === 'ACTIVATE' || norm === 'RENEW'
-      ? 'green'
+  if (isVoided) return <Badge label={`${norm} (VOID)`} variant="error" />;
+  if (isComp) return <Badge label="COMP" variant="info" />;
+  const dotVariant: DotVariant =
+    norm === 'ACTIVATE' || norm === 'RENEW' || norm === 'REACTIVATE'
+      ? 'success'
       : norm === 'EXTEND_DAYS'
-        ? 'blue'
-        : norm === 'REACTIVATE'
-          ? 'teal'
-          : norm === 'SUSPEND'
-            ? 'purple'
-            : 'gray';
-  return <Token label={norm} color={color} size="sm" />;
+        ? 'accent'
+        : norm === 'SUSPEND'
+          ? 'error'
+          : 'neutral';
+  return (
+    <HStack gap={1.5} vAlign="center">
+      <StatusDot variant={dotVariant} label={norm} />
+      <Text size="sm">{norm.replaceAll('_', ' ')}</Text>
+    </HStack>
+  );
 }
 
 export function PairingOutcomeBadge({ outcome }: { outcome: string }) {
   const norm = outcome.toUpperCase();
-  const color: TokenColor =
+  const dotVariant: DotVariant =
     norm === 'SUCCESS'
-      ? 'green'
-      : norm === 'RATE_LIMITED' || norm === 'PAIRING_RATE_LIMITED'
-        ? 'orange'
-        : norm === 'EXPIRED' || norm === 'BAD_FORMAT' || norm.includes('INVALID')
-          ? 'yellow'
-          : 'red';
-  return <Token label={norm} color={color} size="sm" />;
+      ? 'success'
+      : norm.includes('RATE_LIMITED') || norm === 'EXPIRED' || norm === 'BAD_FORMAT' || norm.includes('INVALID')
+        ? 'warning'
+        : 'error';
+  return (
+    <HStack gap={1.5} vAlign="center">
+      <StatusDot variant={dotVariant} label={norm} />
+      <Text size="sm">{norm.replaceAll('_', ' ')}</Text>
+    </HStack>
+  );
 }

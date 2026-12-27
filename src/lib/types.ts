@@ -88,7 +88,30 @@ export interface LicenseSummary {
   admin_notes: string | null;
 }
 
+export type OutletType =
+  | 'DINE_IN'
+  | 'QSR'
+  | 'CAFE'
+  | 'CLOUD_KITCHEN'
+  | 'BAR'
+  | 'BAKERY'
+  | 'FOOD_COURT';
+
+export const OUTLET_TYPE_OPTIONS: Array<{ value: OutletType; label: string; description: string; recommendsTables: boolean }> = [
+  { value: 'DINE_IN', label: 'Dine-In Restaurant', description: 'Table service, sections, takeaway & delivery', recommendsTables: true },
+  { value: 'QSR', label: 'Quick Service (QSR)', description: 'Fast counter billing, takeaway & delivery', recommendsTables: false },
+  { value: 'CAFE', label: 'Cafe / Bistro', description: 'Counter & light table service', recommendsTables: true },
+  { value: 'CLOUD_KITCHEN', label: 'Cloud Kitchen', description: 'Delivery & takeaway only (no dining tables)', recommendsTables: false },
+  { value: 'BAR', label: 'Bar / Pub / Lounge', description: 'Table service with bar & kitchen stations', recommendsTables: true },
+  { value: 'BAKERY', label: 'Bakery / Sweet Shop', description: 'Fast retail counter & parcel billing', recommendsTables: false },
+  { value: 'FOOD_COURT', label: 'Food Court', description: 'Token / counter service with optional seating', recommendsTables: true },
+];
+
 export interface OutletReadiness {
+  setup_completed: boolean;
+  outlet_type: OutletType;
+  tables_recommended: boolean;
+  enabled_channels_count: number;
   license_active: boolean;
   active_staff_count: number;
   active_menu_items_count: number;
@@ -103,6 +126,9 @@ export interface OutletDto {
   outlet_code: string;
   trade_name: string;
   legal_name: string;
+  outlet_type: OutletType;
+  setup_completed_at: string | null;
+  setup_step: number;
   gstin: string | null;
   gst_state_code: string | null;
   pan_number: string | null;
@@ -123,6 +149,36 @@ export interface OutletDto {
   license: LicenseSummary;
   readiness?: OutletReadiness;
   created_at: string;
+}
+
+export interface HoOverviewDto {
+  total_outlets: number;
+  active_licenses: number;
+  setup_pending_outlets: number;
+  live_master_stations: number;
+  total_staff: number;
+  total_menu_items: number;
+  outlets: OutletDto[];
+}
+
+export interface OutletChannelConfigDto {
+  code: string;
+  label: string;
+  requires_table: boolean;
+  requires_address: boolean;
+  requires_phone: boolean;
+  is_enabled: boolean;
+  display_order: number;
+}
+
+export interface OutletPaymentMethodConfigDto {
+  code: string;
+  name: string;
+  is_credit: boolean;
+  requires_reference: boolean;
+  requires_customer: boolean;
+  is_enabled: boolean;
+  display_order: number;
 }
 
 export interface MasterStationDto {
@@ -372,54 +428,166 @@ export interface TaxGroupDto {
   is_default: boolean;
 }
 
-export interface ModifierOptionDto {
-  name: string;
-  price_delta_minor: number;
-  is_default?: boolean;
+export interface MenuScheduleWindow {
+  days?: number[];
+  start: string;
+  end: string;
 }
 
-export interface ModifierGroupDto {
-  name: string;
-  min_select: number;
-  max_select: number;
-  options: ModifierOptionDto[];
+export interface MenuScheduleDto {
+  windows: MenuScheduleWindow[];
 }
 
 export interface MenuCategoryDto {
   id: string;
+  outlet_id: string;
   parent_id: string | null;
   name: string;
   description: string;
+  image_url: string | null;
+  schedule_json: MenuScheduleDto | null;
   display_order: number;
   is_active: boolean;
   version: number;
 }
 
-export interface OutletMergedMenuItemDto extends Record<string, unknown> {
+export interface VariationGroupDto {
   id: string;
+  outlet_id: string;
+  name: string;
+  display_order: number;
+  is_active: boolean;
+  version: number;
+}
+
+export interface VariationGroupOptionDto {
+  id: string;
+  group_id: string;
+  name: string;
+  display_order: number;
+}
+
+export interface AddonGroupDto {
+  id: string;
+  outlet_id: string;
+  name: string;
+  min_select: number;
+  max_select: number;
+  allow_multiple_per_option: boolean;
+  max_qty_per_option: number;
+  display_order: number;
+  is_active: boolean;
+  version: number;
+}
+
+export interface AddonItemDto {
+  id: string;
+  outlet_id: string;
+  group_id: string;
+  name: string;
+  dietary_type: 'VEG' | 'NON_VEG' | 'EGG';
+  price_minor: number;
+  is_default: boolean;
+  is_available: boolean;
+  auto_turn_on_at: string | null;
+  is_active: boolean;
+  display_order: number;
+  version: number;
+}
+
+export interface MenuItemDto extends Record<string, unknown> {
+  id: string;
+  outlet_id: string;
   category_id: string;
   category_name: string;
   name: string;
   short_code: string | null;
   description: string;
+  image_url: string | null;
+  item_type: 'SINGLE' | 'COMBO';
+  item_kind: 'PREPARED' | 'PACKAGED';
   dietary_type: 'VEG' | 'NON_VEG' | 'EGG';
+  tags: string[];
+  order_types: string[];
+  prep_time_min: number | null;
+  allow_decimals: boolean;
+  unit_label: string;
   base_price_minor: number;
-  effective_price_minor: number;
   container_charge_minor: number;
+  container_charge_mode: 'PER_ITEM' | 'FLAT';
   tax_group_id: string | null;
+  tax_inclusive_override: boolean | null;
   hsn_sac_code: string | null;
   kitchen_station: string;
-  modifiers_json: ModifierGroupDto[];
+  schedule_json: MenuScheduleDto | null;
+  external_code: string | null;
+  has_variations: boolean;
+  is_favorite: boolean;
+  is_discountable: boolean;
+  is_open_price: boolean;
   is_available: boolean;
+  auto_turn_on_at: string | null;
+  display_order: number;
   is_active: boolean;
-  has_override: boolean;
   version: number;
+}
+
+export interface ItemVariationDto {
+  id: string;
+  outlet_id: string;
+  item_id: string;
+  variation_group_id: string | null;
+  name: string;
+  short_code: string | null;
+  sku: string | null;
+  price_minor: number;
+  container_charge_minor: number;
+  tax_group_id: string | null;
+  kitchen_station: string | null;
+  is_default: boolean;
+  is_available: boolean;
+  auto_turn_on_at: string | null;
+  is_active: boolean;
+  display_order: number;
+  version: number;
+}
+
+export interface ItemAddonGroupLinkDto {
+  item_id: string;
+  addon_group_id: string;
+  display_order: number;
+}
+
+export interface VariationAddonGroupLinkDto {
+  variation_id: string;
+  addon_group_id: string;
+  display_order: number;
+}
+
+export interface ComboGroupDto {
+  id: string;
+  combo_item_id: string;
+  name: string;
+  min_select: number;
+  max_select: number;
+  display_order: number;
+}
+
+export interface ComboGroupItemDto {
+  id: string;
+  combo_group_id: string;
+  item_id: string;
+  variation_id: string | null;
+  price_delta_minor: number;
+  is_default: boolean;
+  display_order: number;
 }
 
 export interface ItemPriceOverrideDto {
   id: string;
   outlet_id: string;
   item_id: string;
+  variation_id: string | null;
   section_id: string | null;
   channel_code: string | null;
   price_minor: number;
@@ -427,9 +595,54 @@ export interface ItemPriceOverrideDto {
 
 export interface CatalogBundleDto {
   categories: MenuCategoryDto[];
-  items: OutletMergedMenuItemDto[];
+  variation_groups: VariationGroupDto[];
+  variation_group_options: VariationGroupOptionDto[];
+  addon_groups: AddonGroupDto[];
+  addon_items: AddonItemDto[];
+  items: MenuItemDto[];
+  item_variations: ItemVariationDto[];
+  item_addon_groups: ItemAddonGroupLinkDto[];
+  item_variation_addon_groups: VariationAddonGroupLinkDto[];
+  combo_groups: ComboGroupDto[];
+  combo_group_items: ComboGroupItemDto[];
   price_overrides: ItemPriceOverrideDto[];
 }
+
+export const DIETARY_OPTIONS = [
+  { value: 'VEG', label: 'Vegetarian (VEG)' },
+  { value: 'NON_VEG', label: 'Non-Vegetarian (NON-VEG)' },
+  { value: 'EGG', label: 'Egg (EGG)' },
+];
+
+export const MENU_TAG_OPTIONS = [
+  { value: 'JAIN', label: 'Jain' },
+  { value: 'VEGAN', label: 'Vegan' },
+  { value: 'SPICY', label: 'Spicy' },
+  { value: 'MILD', label: 'Mild' },
+  { value: 'GLUTEN_FREE', label: 'Gluten Free' },
+  { value: 'BESTSELLER', label: 'Bestseller' },
+  { value: 'CHEF_SPECIAL', label: 'Chef Special' },
+  { value: 'NEW', label: 'New' },
+  { value: 'CONTAINS_NUTS', label: 'Contains Nuts' },
+  { value: 'DAIRY', label: 'Dairy' },
+];
+
+export const ORDER_TYPE_OPTIONS = [
+  { value: 'DINE_IN', label: 'Dine-In' },
+  { value: 'TAKEAWAY', label: 'Takeaway' },
+  { value: 'DELIVERY', label: 'Delivery' },
+];
+
+export const UNIT_LABEL_OPTIONS = [
+  { value: 'pcs', label: 'Pieces (pcs)' },
+  { value: 'plate', label: 'Plate' },
+  { value: 'portion', label: 'Portion' },
+  { value: 'box', label: 'Box' },
+  { value: 'kg', label: 'Kilogram (kg)' },
+  { value: 'g', label: 'Gram (g)' },
+  { value: 'l', label: 'Litre (l)' },
+  { value: 'ml', label: 'Millilitre (ml)' },
+];
 
 export interface FloorSectionDto {
   id: string;

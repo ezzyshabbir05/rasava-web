@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
-import { Card } from '@astryxdesign/core/Card';
+import { ClickableCard } from '@astryxdesign/core/ClickableCard';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Icon } from '@astryxdesign/core/Icon';
-import { IconButton } from '@astryxdesign/core/IconButton';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Section } from '@astryxdesign/core/Section';
@@ -202,12 +202,9 @@ export function FloorplanPanel({ api, outletId }: { api: RasavaApiClient; outlet
     <VStack gap={4}>
       <HStack justify="between" vAlign="center" wrap="wrap" gap={3} width="100%">
         <VStack gap={0.5}>
-          <HStack gap={2} vAlign="center">
-            <Heading level={4}>Areas &amp; Dining Tables</Heading>
-            <Badge label={`${data.tables.length} tables`} variant="neutral" />
-          </HStack>
+          <Heading level={4}>Areas &amp; Dining Tables</Heading>
           <Text size="sm" color="secondary">
-            Configure AC Dining, Rooftop, or Garden areas. Syncs instantly over SSE to the POS floor screen.
+            {data.tables.length} table(s) · Configure AC Dining, Rooftop, or Garden areas. Syncs over SSE to the POS floor screen.
           </Text>
         </VStack>
         <Button
@@ -235,7 +232,7 @@ export function FloorplanPanel({ api, outletId }: { api: RasavaApiClient; outlet
                 <HStack justify="between" vAlign="center" wrap="wrap" gap={2}>
                   <HStack gap={2} vAlign="center">
                     <Heading level={4}>{sec.name}</Heading>
-                    <Badge label={`${secTables.length} tables`} variant="neutral" />
+                    <Text size="sm" color="secondary">{secTables.length} table(s)</Text>
                     {sec.service_charge_enabled && (
                       <Badge label={`Service Chg ${(sec.service_charge_bps / 100).toFixed(1)}%`} variant="info" />
                     )}
@@ -271,32 +268,20 @@ export function FloorplanPanel({ api, outletId }: { api: RasavaApiClient; outlet
                   </HStack>
                 </HStack>
 
-                <Grid columns={{ minWidth: 140, max: 6, repeat: 'fill' }} gap={2}>
+                <Grid columns={{ minWidth: 120, max: 6, repeat: 'fill' }} gap={2}>
                   {secTables.map((t) => (
-                    <Card key={t.id} variant="muted" padding={3}>
-                      <HStack justify="between" vAlign="center">
-                        <VStack gap={0.5}>
-                          <Text weight="bold">{t.table_code}</Text>
-                          <Text type="supporting" color="secondary">{t.capacity} seats</Text>
-                        </VStack>
-                        <HStack gap={0.5}>
-                          <IconButton
-                            label={`Edit table ${t.table_code}`}
-                            size="sm"
-                            variant="ghost"
-                            icon={<Icon icon={Edit3} size="sm" />}
-                            onClick={() => openEditTable(t)}
-                          />
-                          <IconButton
-                            label={`Delete table ${t.table_code}`}
-                            size="sm"
-                            variant="ghost"
-                            icon={<Icon icon={Trash2} size="sm" />}
-                            onClick={() => setPendingDelete({ kind: 'table', target: t })}
-                          />
-                        </HStack>
-                      </HStack>
-                    </Card>
+                    <ClickableCard
+                      key={t.id}
+                      label={`Edit table ${t.table_code}`}
+                      variant="muted"
+                      padding={3}
+                      onClick={() => openEditTable(t)}
+                    >
+                      <VStack gap={0.5}>
+                        <Text weight="bold">{t.table_code}</Text>
+                        <Text type="supporting" color="secondary">{t.capacity} seats</Text>
+                      </VStack>
+                    </ClickableCard>
                   ))}
                 </Grid>
               </VStack>
@@ -352,9 +337,25 @@ export function FloorplanPanel({ api, outletId }: { api: RasavaApiClient; outlet
         onClose={() => setEditingTable(null)}
         title={`Edit Table — ${editingTable?.table_code || ''}`}
         width={420}
-        submitLabel="Save Table"
-        isSubmitting={busy}
-        onSubmit={() => void handleSaveTable()}
+        footer={
+          <HStack justify="between" width="100%" gap={2}>
+            <Button
+              label="Delete"
+              variant="ghost"
+              icon={<Icon icon={Trash2} size="sm" />}
+              onClick={() => {
+                if (editingTable) {
+                  setPendingDelete({ kind: 'table', target: editingTable });
+                  setEditingTable(null);
+                }
+              }}
+            />
+            <HStack gap={2}>
+              <Button label="Cancel" variant="ghost" onClick={() => setEditingTable(null)} />
+              <Button label="Save Table" variant="primary" isLoading={busy} onClick={() => void handleSaveTable()} />
+            </HStack>
+          </HStack>
+        }
       >
         <FormLayout>
           <VStack gap={3} width="100%">
@@ -372,23 +373,21 @@ export function FloorplanPanel({ api, outletId }: { api: RasavaApiClient; outlet
         </FormLayout>
       </FormDialog>
 
-      {/* Delete Confirmation Dialog */}
-      <FormDialog
+      {/* Delete Confirmation AlertDialog */}
+      <AlertDialog
         isOpen={Boolean(pendingDelete)}
-        onClose={() => setPendingDelete(null)}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
         title={pendingDelete?.kind === 'section' ? 'Delete Floor Area?' : 'Delete Dining Table?'}
-        width={420}
-        submitLabel="Delete"
-        submitVariant="destructive"
-        isSubmitting={busy}
-        onSubmit={() => void handleConfirmDelete()}
-      >
-        <Text size="sm" color="secondary">
-          {pendingDelete?.kind === 'section'
+        description={
+          pendingDelete?.kind === 'section'
             ? `Deleting "${pendingDelete.target.name}" will permanently delete all ${pendingDelete.tableCount} table(s) inside it and update linked POS terminals.`
-            : `Permanently delete table "${pendingDelete?.target.table_code || ''}" and update linked POS terminals?`}
-        </Text>
-      </FormDialog>
+            : `Permanently delete table "${pendingDelete?.target.table_code || ''}" and update linked POS terminals?`
+        }
+        actionLabel="Delete"
+        actionVariant="destructive"
+        isActionLoading={busy}
+        onAction={() => void handleConfirmDelete()}
+      />
     </VStack>
   );
 }

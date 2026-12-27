@@ -4,14 +4,10 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { HStack } from '@astryxdesign/core/Layout';
 import { NavIcon } from '@astryxdesign/core/NavIcon';
 import { Section } from '@astryxdesign/core/Section';
-import { Text } from '@astryxdesign/core/Text';
+import { Heading, Text } from '@astryxdesign/core/Text';
 import { RasavaLogo } from '../icons.tsx';
 import { ThemeToggleButton } from '../lib/theme.tsx';
 
-/**
- * Browser counterpart of `pos-desktop`'s `WindowTitleBar` rendered in `AppShell.topNav`
- * (and reused in `SetupWizardPage`) for exact visual parity across Rasava Orbit and Rasava Cloud.
- */
 export function CloudTopBar({
   subtitle,
   contextLabel,
@@ -24,20 +20,26 @@ export function CloudTopBar({
   endContent?: ReactNode;
 }) {
   return (
-    <Section variant="transparent" paddingInline={2} paddingBlock={2} aria-label="Application topbar">
+    <Section variant="transparent" paddingInline={3} paddingBlock={2} aria-label="Application topbar">
       <HStack justify="between" vAlign="center" width="100%">
         <HStack gap={2} vAlign="center">
-          <NavIcon icon={<Icon icon={RasavaLogo} size="md" />} style={{ width: 32, height: 32 }} />
-          <Text type="large" size="xl" weight="bold">
+          <NavIcon icon={<Icon icon={RasavaLogo} size="sm" />} />
+          <Heading level={5} weight="bold">
             Rasava{' '}
-            <Text display="inline" type="large" size="xl" weight="normal" color="secondary">
+            <Text display="inline" weight="normal" color="secondary">
               {subtitle ?? 'Cloud'}
             </Text>
-          </Text>
+          </Heading>
         </HStack>
 
-        <HStack gap={1.5} vAlign="center">
-          {contextLabel && <Badge label={contextLabel} variant={contextVariant} />}
+        <HStack gap={2} vAlign="center">
+          {contextLabel && (
+            contextVariant === 'neutral' ? (
+              <Text size="sm" color="secondary">{contextLabel}</Text>
+            ) : (
+              <Badge label={contextLabel} variant={contextVariant} />
+            )
+          )}
           {endContent}
           <ThemeToggleButton size="sm" variant="ghost" />
         </HStack>

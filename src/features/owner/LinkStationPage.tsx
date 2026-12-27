@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
@@ -82,6 +81,8 @@ export function LinkStationPage({
   }, [outletId]);
 
   const selectedOutlet = outlets.find((o) => o.id === outletId) ?? null;
+  const readiness = selectedOutlet?.readiness ?? null;
+  const readyForPairing = readiness ? readiness.ready_for_pairing : true;
   const replacesActive = lookup?.current_station_status === 'ACTIVE';
 
   async function handleApprove() {
@@ -123,7 +124,7 @@ export function LinkStationPage({
                 <VStack gap={4} hAlign="center">
                   <Icon icon={CheckCircle2} size="lg" color="accent" />
                   <Heading level={3}>Billing PC Approved</Heading>
-                  <Badge label={done.station_code} variant="success" />
+                  <Text type="code" size="lg" weight="semibold">{done.station_code}</Text>
                   <Text size="sm" color="secondary">
                     Rasava Orbit will finish connecting automatically within a few seconds.
                   </Text>
@@ -152,7 +153,7 @@ export function LinkStationPage({
                           label="Outlet"
                           options={outlets.map((o) => ({
                             value: o.id,
-                            label: `${o.trade_name} (${o.master_station_code})`,
+                            label: `${o.trade_name} (${o.master_station_code})${o.readiness?.ready_for_pairing ? '' : ' — Setup pending'}`,
                           }))}
                           value={outletId}
                           onChange={(v) => {
@@ -162,6 +163,22 @@ export function LinkStationPage({
                             }
                           }}
                         />
+                      )}
+                      {readiness && !readyForPairing && (
+                        <Banner
+                          status="warning"
+                          title="Outlet Not Ready to Pair"
+                          description={
+                            readiness.missing_requirements.length > 0
+                              ? `Missing: ${readiness.missing_requirements.join(', ')}. Complete outlet setup, license activation, and staff assignment before approving.`
+                              : 'Complete outlet setup, activate license, and assign at least 1 staff user before approving.'
+                          }
+                        />
+                      )}
+                      {readiness && readyForPairing && (
+                        <Text size="sm" color="secondary">
+                          Ready: setup complete · license active · {readiness.active_staff_count} staff assigned
+                        </Text>
                       )}
                       <HStack gap={2} vAlign="end" width="100%">
                         <TextInput
@@ -223,6 +240,7 @@ export function LinkStationPage({
                           variant="primary"
                           width="100%"
                           isLoading={busy}
+                          isDisabled={!readyForPairing}
                           onClick={() => void handleApprove()}
                         />
                       </HStack>

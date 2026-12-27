@@ -10,32 +10,48 @@ import { Section } from '@astryxdesign/core/Section';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Switch } from '@astryxdesign/core/Switch';
-import { Heading } from '@astryxdesign/core/Text';
+import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useToast } from '@astryxdesign/core/Toast';
-import { Token } from '@astryxdesign/core/Token';
-import { ApiError, type OutletSettingsDto, type RasavaApiClient, type TaxGroupDto } from '../../lib/index.ts';
+import {
+  ApiError,
+  type OutletChannelConfigDto,
+  type OutletPaymentMethodConfigDto,
+  type OutletSettingsDto,
+  type RasavaApiClient,
+  type TaxGroupDto,
+} from '../../lib/index.ts';
 
 export function BillingSettingsPanel({
   api,
   outletId,
+  onSettingsChanged,
 }: {
   api: RasavaApiClient;
   outletId: string;
+  onSettingsChanged?: () => void;
 }) {
   const toast = useToast();
   const [settings, setSettings] = useState<OutletSettingsDto | null>(null);
   const [taxGroups, setTaxGroups] = useState<TaxGroupDto[]>([]);
+  const [channels, setChannels] = useState<OutletChannelConfigDto[]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<OutletPaymentMethodConfigDto[]>([]);
   const [busy, setBusy] = useState(false);
+  const [channelsBusy, setChannelsBusy] = useState(false);
+  const [paymentsBusy, setPaymentsBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [s, t] = await Promise.all([
+      const [s, t, ch, pm] = await Promise.all([
         api.request<OutletSettingsDto>(`/api/v1/outlets/${outletId}/settings`),
         api.request<TaxGroupDto[]>('/api/v1/tax-groups'),
+        api.request<OutletChannelConfigDto[]>(`/api/v1/outlets/${outletId}/channels`),
+        api.request<OutletPaymentMethodConfigDto[]>(`/api/v1/outlets/${outletId}/payment-methods`),
       ]);
       setSettings(s);
       setTaxGroups(t);
+      setChannels(ch);
+      setPaymentMethods(pm);
     } catch (e) {
       toast({ type: 'error', body: e instanceof Error ? e.message : 'Failed to load billing settings' });
     }
@@ -55,11 +71,50 @@ export function BillingSettingsPanel({
         body: JSON.stringify(settings),
       });
       setSettings(saved);
+      onSettingsChanged?.();
       toast({ type: 'info', body: `Saved v${saved.version} and pushed to Master Station.` });
     } catch (error) {
       toast({ type: 'error', body: error instanceof ApiError ? error.message : 'Failed to save settings' });
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleSaveChannels() {
+    setChannelsBusy(true);
+    try {
+      const saved = await api.request<OutletChannelConfigDto[]>(`/api/v1/outlets/${outletId}/channels`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          items: channels.map((c) => ({ code: c.code, is_enabled: c.is_enabled })),
+        }),
+      });
+      setChannels(saved);
+      onSettingsChanged?.();
+      toast({ type: 'info', body: 'Order channels updated & synced.' });
+    } catch (error) {
+      toast({ type: 'error', body: error instanceof ApiError ? error.message : 'Failed to save channels' });
+    } finally {
+      setChannelsBusy(false);
+    }
+  }
+
+  async function handleSavePaymentMethods() {
+    setPaymentsBusy(true);
+    try {
+      const saved = await api.request<OutletPaymentMethodConfigDto[]>(`/api/v1/outlets/${outletId}/payment-methods`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          items: paymentMethods.map((m) => ({ code: m.code, is_enabled: m.is_enabled })),
+        }),
+      });
+      setPaymentMethods(saved);
+      onSettingsChanged?.();
+      toast({ type: 'info', body: 'Payment methods updated & synced.' });
+    } catch (error) {
+      toast({ type: 'error', body: error instanceof ApiError ? error.message : 'Failed to save payment methods' });
+    } finally {
+      setPaymentsBusy(false);
     }
   }
 
@@ -71,6 +126,9 @@ export function BillingSettingsPanel({
     );
   }
 
+  const enabledChannelsCount = channels.filter((c) => c.is_enabled).length;
+  const enabledPaymentsCount = paymentMethods.filter((m) => m.is_enabled).length;
+
   return (
     <VStack gap={5}>
       <Card padding={5}>
@@ -79,7 +137,7 @@ export function BillingSettingsPanel({
             <VStack gap={4}>
               <HStack justify="between" vAlign="center" width="100%">
                 <Heading level={4}>Billing & GST Settings</Heading>
-                <Token label={`Sync v${settings.version}`} color="blue" size="sm" />
+                <Text size="sm" color="secondary">Sync v{settings.version}</Text>
               </HStack>
               <Grid columns={{ minWidth: 190, max: 3, repeat: 'fit' }} gap={3}>
                 <Selector
@@ -156,14 +214,84 @@ export function BillingSettingsPanel({
         </form>
       </Card>
 
+      <Grid columns={{ minWidth: 320, max: 2, repeat: 'fit' }} gap={4}>
+        <Card padding={5}>
+          <VStack gap={4} width="100%">
+            <VStack gap={0.5}>
+              <Heading level={5}>Order Channels</Heading>
+              <Text size="sm" color="secondary">
+                Choose which service modes appear on this outlet&apos;s POS. Keep at least one enabled.
+              </Text>
+            </VStack>
+            <VStack gap={2} width="100%">
+              {channels.map((ch) => (
+                <Switch
+                  key={ch.code}
+                  label={ch.label}
+                  value={ch.is_enabled}
+                  isDisabled={ch.is_enabled && enabledChannelsCount <= 1}
+                  onChange={(checked) =>
+                    setChannels((prev) =>
+                      prev.map((item) => (item.code === ch.code ? { ...item, is_enabled: checked } : item)),
+                    )
+                  }
+                />
+              ))}
+            </VStack>
+            <HStack justify="end" width="100%">
+              <Button
+                label="Save Channels"
+                size="sm"
+                variant="secondary"
+                isLoading={channelsBusy}
+                onClick={() => void handleSaveChannels()}
+              />
+            </HStack>
+          </VStack>
+        </Card>
+
+        <Card padding={5}>
+          <VStack gap={4} width="100%">
+            <VStack gap={0.5}>
+              <Heading level={5}>Payment Methods</Heading>
+              <Text size="sm" color="secondary">
+                Enable accepted tender types for this outlet. Keep at least one enabled.
+              </Text>
+            </VStack>
+            <VStack gap={2} width="100%">
+              {paymentMethods.map((pm) => (
+                <Switch
+                  key={pm.code}
+                  label={pm.name}
+                  value={pm.is_enabled}
+                  isDisabled={pm.is_enabled && enabledPaymentsCount <= 1}
+                  onChange={(checked) =>
+                    setPaymentMethods((prev) =>
+                      prev.map((item) => (item.code === pm.code ? { ...item, is_enabled: checked } : item)),
+                    )
+                  }
+                />
+              ))}
+            </VStack>
+            <HStack justify="end" width="100%">
+              <Button
+                label="Save Payment Methods"
+                size="sm"
+                variant="secondary"
+                isLoading={paymentsBusy}
+                onClick={() => void handleSavePaymentMethods()}
+              />
+            </HStack>
+          </VStack>
+        </Card>
+      </Grid>
+
       <Section variant="section" padding={4}>
-        <VStack gap={3}>
+        <VStack gap={2}>
           <Heading level={5}>Active Tax Groups ({taxGroups.length})</Heading>
-          <HStack gap={2} wrap="wrap">
-            {taxGroups.map((t) => (
-              <Token key={t.id} label={`${t.name} (${t.tax_regime})`} color={t.is_default ? 'green' : 'gray'} />
-            ))}
-          </HStack>
+          <Text size="sm" color="secondary">
+            {taxGroups.map((t) => `${t.name} (${t.tax_regime})${t.is_default ? ' · Default' : ''}`).join('  •  ')}
+          </Text>
         </VStack>
       </Section>
     </VStack>
