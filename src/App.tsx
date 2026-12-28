@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { LoginPage } from './components/LoginPage.tsx';
 import { LogoLoading } from './components/LogoLoading.tsx';
+import { OneeMascot } from './components/mascot/OneeMascot.tsx';
 import { PagePlaceholder } from './components/shell/PagePlaceholder.tsx';
 import { ALL_NAV_ENTRIES, RasavaAppShell } from './components/shell/RasavaAppShell.tsx';
 import { FloorplanPage } from './features/owner/FloorplanPage.tsx';
@@ -173,38 +174,42 @@ export default function App() {
     return (
       <div className="flex h-full items-center justify-center p-6">
         <LogoLoading label="Loading Rasava Cloud..." />
+        <OneeMascot state="thinking" statusHint="Waking up Rasava Cloud…" />
       </div>
     );
   }
 
   if (!user) {
     return (
-      <LoginPage
-        api={api}
-        onAuthenticated={(res) => {
-          api.announceLogin(res);
-          setUser(res.user);
-          if (isPlatformAdminRole(res.user.role)) {
-            clearPendingLinkCode();
-            navigate(readInitialHashRoute(res.user.role));
-          } else {
-            let pending: string | null = linkCodeFromUrl;
-            if (pending === null) {
-              try {
-                pending = sessionStorage.getItem(PENDING_LINK_CODE_KEY);
-              } catch {
-                pending = null;
+      <>
+        <LoginPage
+          api={api}
+          onAuthenticated={(res) => {
+            api.announceLogin(res);
+            setUser(res.user);
+            if (isPlatformAdminRole(res.user.role)) {
+              clearPendingLinkCode();
+              navigate(readInitialHashRoute(res.user.role));
+            } else {
+              let pending: string | null = linkCodeFromUrl;
+              if (pending === null) {
+                try {
+                  pending = sessionStorage.getItem(PENDING_LINK_CODE_KEY);
+                } catch {
+                  pending = null;
+                }
+              }
+              if (pending !== null) {
+                setLinkCodeFromUrl(pending);
+                window.location.hash = pending ? `#/link?code=${encodeURIComponent(pending)}` : '#/link';
+              } else {
+                navigate(readInitialHashRoute(res.user.role));
               }
             }
-            if (pending !== null) {
-              setLinkCodeFromUrl(pending);
-              window.location.hash = pending ? `#/link?code=${encodeURIComponent(pending)}` : '#/link';
-            } else {
-              navigate(readInitialHashRoute(res.user.role));
-            }
-          }
-        }}
-      />
+          }}
+        />
+        <OneeMascot state="happy" statusHint="Welcome to Rasava Cloud!" routeKey="login" />
+      </>
     );
   }
 
@@ -269,6 +274,30 @@ export default function App() {
   const selectedOutlet = outlets.find((o) => o.id === selectedOutletId) ?? outlets[0] ?? null;
   const activeEntry = ALL_NAV_ENTRIES.find((e) => e.id === route);
   const PlaceholderIcon = activeEntry?.icon ?? StoreIcon;
+
+  const outletLicenseStatus = selectedOutlet?.license?.status;
+  const licenseNeedsAttention =
+    !isAdmin &&
+    Boolean(
+      outletLicenseStatus &&
+        ['GRACE_PERIOD', 'EXPIRED', 'SUSPENDED'].includes(outletLicenseStatus),
+    );
+  const stationNeedsPairing =
+    !isAdmin &&
+    route === 'owner-devices' &&
+    Boolean(selectedOutlet && selectedOutlet.master_station_status !== 'ACTIVE');
+  const mascotState = licenseNeedsAttention
+    ? 'alerting'
+    : stationNeedsPairing
+      ? 'curious'
+      : 'idle';
+  const mascotHint = licenseNeedsAttention
+    ? `${selectedOutlet?.trade_name ?? 'Outlet'} license needs attention`
+    : stationNeedsPairing
+      ? 'Ready to pair your Master Station'
+      : selectedOutlet
+        ? `${selectedOutlet.trade_name} · ${routeTitle(route)}`
+        : routeTitle(route);
 
   return (
     <>
@@ -354,6 +383,13 @@ export default function App() {
           />
         </DialogContent>
       </Dialog>
+
+      <OneeMascot
+        state={mascotState}
+        statusHint={mascotHint}
+        attention={licenseNeedsAttention}
+        routeKey={`${route}:${selectedOutlet?.id ?? ''}`}
+      />
     </>
   );
 }

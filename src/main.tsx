@@ -11,7 +11,7 @@ import App from './App.tsx';
 
 function ThemedToaster() {
   const { mode } = useThemeMode();
-  return <Toaster theme={mode} position="bottom-right" />;
+  return <Toaster theme={mode} position="bottom-right" offset={{ bottom: 132, right: 20 }} />;
 }
 
 createRoot(document.getElementById('root')!).render(
