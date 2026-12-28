@@ -1,3 +1,5 @@
+'use client'
+
 import { reducesMotion, watchReducedMotion } from '@/lib/reduce-motion'
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
 

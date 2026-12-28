@@ -780,3 +780,179 @@ export interface ZReportRow extends Record<string, unknown> {
   closed_by_name: string;
   created_at: string;
 }
+
+export interface Gstr1B2bRow {
+  invoice_number: string;
+  invoice_date: string;
+  buyer_gstin: string;
+  place_of_supply: string;
+  rate_pct: number;
+  taxable_minor: number;
+  tax_minor: number;
+  invoice_value_minor: number;
+}
+
+export interface Gstr1B2csRow {
+  place_of_supply: string;
+  rate_pct: number;
+  taxable_minor: number;
+  tax_minor: number;
+  cgst_minor: number;
+  sgst_minor: number;
+}
+
+export interface Gstr1CdnRow {
+  note_number: string;
+  note_date: string;
+  original_invoice_number: string | null;
+  buyer_gstin: string | null;
+  taxable_minor: number;
+  tax_minor: number;
+  note_value_minor: number;
+}
+
+export interface Gstr1HsnRow {
+  hsn_sac: string;
+  rate_pct: number;
+  quantity_thousandths: number;
+  taxable_minor: number;
+  tax_minor: number;
+  total_value_minor: number;
+}
+
+export interface MissingHsnItem {
+  item_name: string;
+  status: string;
+  applied_code: string;
+}
+
+export interface Gstr1ReportResponse {
+  from_date: string;
+  to_date: string;
+  place_of_supply: string;
+  b2b: Gstr1B2bRow[];
+  b2cs: Gstr1B2csRow[];
+  cdnr: Gstr1CdnRow[];
+  cdnur: Gstr1CdnRow[];
+  hsn: Gstr1HsnRow[];
+  missing_hsn_items: MissingHsnItem[];
+  docs: {
+    invoice_from: string | null;
+    invoice_to: string | null;
+    total_issued: number;
+    cancelled: number;
+    credit_notes_issued: number;
+  };
+}
+
+export interface LeakageActorRow {
+  actor_name: string;
+  action: string;
+  event_count: number;
+}
+
+export interface LeakageReportResponse {
+  from_date: string;
+  to_date: string;
+  discount_total_minor: number;
+  cancelled_bills_minor: number;
+  refund_credit_notes_minor: number;
+  total_reprints: number;
+  voided_items_count: number;
+  complimentary_value_minor: number;
+  by_actor: LeakageActorRow[];
+}
+
+export interface PeakHourCell {
+  day_of_week: number;
+  hour_ist: number;
+  bill_count: number;
+  gross_sales_minor: number;
+}
+
+export interface PeakHoursResponse {
+  from_date: string;
+  to_date: string;
+  max_gross_sales_minor: number;
+  cells: PeakHourCell[];
+}
+
+export interface AccountingJournalRow {
+  date: string;
+  voucher_type: string;
+  ledger_name: string;
+  subtotal_minor: number;
+  discount_minor: number;
+  charges_minor: number;
+  cgst_minor: number;
+  sgst_minor: number;
+  round_off_minor: number;
+  total_minor: number;
+}
+
+export interface AccountingExportResponse {
+  from_date: string;
+  to_date: string;
+  rows: AccountingJournalRow[];
+}
+
+export interface StockValuationCategoryRow {
+  category: string;
+  material_count: number;
+  low_stock_count: number;
+  valuation_minor: number;
+}
+
+export interface StockValuationResponse {
+  total_valuation_minor: number;
+  low_stock_count: number;
+  by_category: StockValuationCategoryRow[];
+}
+
+export interface PurchaseOrderSummaryDto {
+  id: string;
+  po_number: string;
+  supplier_name?: string;
+  status: string;
+  expected_date?: string | null;
+  total_minor?: number;
+  created_at?: string;
+}
+
+export interface HoOutletRankingRow {
+  outlet_id: string;
+  outlet_code: string;
+  trade_name: string;
+  city: string;
+  bill_count: number;
+  gross_sales_minor: number;
+  net_sales_minor: number;
+  tax_minor: number;
+  discount_minor: number;
+  refund_minor: number;
+  cancelled_count: number;
+  avg_bill_minor: number;
+  cogs_minor: number;
+  food_cost_pct: number;
+}
+
+export interface HoReportsSummaryResponse {
+  from_date: string;
+  to_date: string;
+  bill_count: number;
+  gross_sales_minor: number;
+  net_sales_minor: number;
+  tax_total_minor: number;
+  discount_total_minor: number;
+  refund_total_minor: number;
+  cancelled_count: number;
+  avg_bill_minor: number;
+  cogs_minor: number;
+  food_cost_pct: number;
+  outlets: HoOutletRankingRow[];
+  daily: Array<{
+    date: string;
+    bill_count: number;
+    gross_sales_minor: number;
+  }>;
+}
