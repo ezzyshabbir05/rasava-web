@@ -6,6 +6,7 @@ import { LogoLoading } from './components/LogoLoading.tsx';
 import { PagePlaceholder } from './components/shell/PagePlaceholder.tsx';
 import { ALL_NAV_ENTRIES, RasavaAppShell } from './components/shell/RasavaAppShell.tsx';
 import { MasterStationPage } from './features/owner/MasterStationPage.tsx';
+import { MenuPage } from './features/owner/MenuPage.tsx';
 import { Button } from './components/ui/button.tsx';
 import {
   Dialog,
@@ -290,6 +291,8 @@ export default function App() {
               onNavigate={navigate}
               onRefreshOutlets={loadOwnerOutlets}
             />
+          ) : route === 'owner-menu' ? (
+            <MenuPage api={api} outlet={selectedOutlet} outlets={outlets} />
           ) : (
             <PagePlaceholder
               icon={PlaceholderIcon}

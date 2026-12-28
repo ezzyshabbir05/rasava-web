@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Preferences } from '@/components/kino/preferences';
 import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { useThemeMode } from '@/lib/theme';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import '@fontsource-variable/figtree';
@@ -16,9 +17,11 @@ function ThemedToaster() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Preferences>
-      <ErrorBoundary scope="app">
-        <App />
-      </ErrorBoundary>
+      <TooltipProvider>
+        <ErrorBoundary scope="app">
+          <App />
+        </ErrorBoundary>
+      </TooltipProvider>
       <ThemedToaster />
     </Preferences>
   </StrictMode>,
