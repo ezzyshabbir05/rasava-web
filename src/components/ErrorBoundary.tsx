@@ -1,6 +1,6 @@
 import { AlertTriangleIcon } from 'lucide-react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { Button } from '@/components/kino/button';
+import { Button } from '@/components/ui/button';
 import {
   Empty,
   EmptyContent,
@@ -8,7 +8,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '@/components/kino/empty';
+} from '@/components/ui/empty';
 
 export interface ErrorBoundaryProps {
   children: ReactNode;
@@ -50,7 +50,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     const isApp = this.props.scope !== 'section';
     return (
       <div className={isApp ? 'flex h-full items-center justify-center p-6' : 'flex min-h-[60vh] items-center justify-center p-6'}>
-        <Empty variant="outline" className="max-w-md flex-none">
+        <Empty className="max-w-md flex-none border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <AlertTriangleIcon />

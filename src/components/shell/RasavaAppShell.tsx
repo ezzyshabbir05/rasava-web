@@ -30,7 +30,7 @@ import {
   type AppShellWorkspace,
   AppShellWorkspaces,
 } from '@/components/kino/app-shell/app-shell';
-import { Avatar, AvatarFallback } from '@/components/kino/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -38,8 +38,8 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from '@/components/kino/breadcrumb';
-import { Button } from '@/components/kino/button';
+} from '@/components/ui/breadcrumb';
+import { Button } from '@/components/ui/button';
 import {
   Command,
   CommandEmpty,

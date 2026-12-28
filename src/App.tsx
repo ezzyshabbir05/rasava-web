@@ -5,14 +5,15 @@ import { LoginPage } from './components/LoginPage.tsx';
 import { LogoLoading } from './components/LogoLoading.tsx';
 import { PagePlaceholder } from './components/shell/PagePlaceholder.tsx';
 import { ALL_NAV_ENTRIES, RasavaAppShell } from './components/shell/RasavaAppShell.tsx';
-import { Button } from './components/kino/button.tsx';
+import { MasterStationPage } from './features/owner/MasterStationPage.tsx';
+import { Button } from './components/ui/button.tsx';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from './components/kino/dialog.tsx';
+} from './components/ui/dialog.tsx';
 import { DEFAULT_API_BASE_URL, RasavaApiClient, type OutletDto, type UserProfile } from './lib/index.ts';
 import {
   isPlatformAdminRole,
@@ -280,16 +281,26 @@ export default function App() {
         }}
         onAddOutlet={!isAdmin ? () => setAddOutletOpen(true) : undefined}
       >
-        <ErrorBoundary scope="section" resetKey={route}>
-          <PagePlaceholder
-            icon={PlaceholderIcon}
-            title={routeTitle(route)}
-            description={
-              !isAdmin && selectedOutlet && route.startsWith('owner-')
-                ? `Ready to build ${routeTitle(route)} for ${selectedOutlet.trade_name}.`
-                : `Ready to build ${routeTitle(route)} with Kino & shadcn/ui.`
-            }
-          />
+        <ErrorBoundary scope="section" resetKey={`${route}:${selectedOutlet?.id ?? ''}`}>
+          {route === 'owner-devices' ? (
+            <MasterStationPage
+              api={api}
+              user={user}
+              outlet={selectedOutlet}
+              onNavigate={navigate}
+              onRefreshOutlets={loadOwnerOutlets}
+            />
+          ) : (
+            <PagePlaceholder
+              icon={PlaceholderIcon}
+              title={routeTitle(route)}
+              description={
+                !isAdmin && selectedOutlet && route.startsWith('owner-')
+                  ? `Ready to build ${routeTitle(route)} for ${selectedOutlet.trade_name}.`
+                  : `Ready to build ${routeTitle(route)} with Kino & shadcn/ui.`
+              }
+            />
+          )}
         </ErrorBoundary>
       </RasavaAppShell>
 

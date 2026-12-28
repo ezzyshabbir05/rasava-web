@@ -1,10 +1,17 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Preferences } from '@/components/kino/preferences';
+import { Toaster } from '@/components/ui/sonner';
+import { useThemeMode } from '@/lib/theme';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import '@fontsource-variable/figtree';
 import './styles.css';
 import App from './App.tsx';
+
+function ThemedToaster() {
+  const { mode } = useThemeMode();
+  return <Toaster theme={mode} position="bottom-right" />;
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -12,6 +19,7 @@ createRoot(document.getElementById('root')!).render(
       <ErrorBoundary scope="app">
         <App />
       </ErrorBoundary>
+      <ThemedToaster />
     </Preferences>
   </StrictMode>,
 );

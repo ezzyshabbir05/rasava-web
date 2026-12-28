@@ -7,7 +7,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '@/components/kino/empty';
+} from '@/components/ui/empty';
 
 export function PagePlaceholder({
   icon: Icon,
@@ -21,7 +21,7 @@ export function PagePlaceholder({
   actions?: ReactNode;
 }) {
   return (
-    <Empty variant="outline" className="min-h-[60vh]">
+    <Empty className="min-h-[60vh] border">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <Icon />

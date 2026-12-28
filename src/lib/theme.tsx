@@ -1,6 +1,6 @@
 import { Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/kino/button';
+import { Button } from '@/components/ui/button';
 import { colorSchemePreference } from '@/components/kino/preferences';
 
 export type ColorMode = 'light' | 'dark';

@@ -1,6 +1,10 @@
+import { AlertCircleIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Button } from '@/components/kino/button';
-import { Input } from '@/components/kino/input';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { RasavaLogo } from '@/icons';
 import { ApiError, type AuthResponse, type RasavaApiClient } from '@/lib/index';
 import { ThemeToggleButton } from '@/lib/theme';
@@ -57,19 +61,15 @@ export function LoginPage({
         </div>
 
         {error ? (
-          <div
-            role="alert"
-            className="border-destructive/30 bg-destructive/10 text-destructive mb-4 rounded-lg border px-3 py-2 text-sm"
-          >
-            {error}
-          </div>
+          <Alert variant="destructive" className="mb-4">
+            <AlertCircleIcon />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         ) : null}
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="login-email" className="text-sm font-medium">
-              Email
-            </label>
+            <Label htmlFor="login-email">Email</Label>
             <Input
               id="login-email"
               type="email"
@@ -82,9 +82,7 @@ export function LoginPage({
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="login-password" className="text-sm font-medium">
-              Password
-            </label>
+            <Label htmlFor="login-password">Password</Label>
             <Input
               id="login-password"
               type="password"
@@ -96,8 +94,15 @@ export function LoginPage({
             />
           </div>
 
-          <Button type="submit" loading={busy} className="w-full">
-            Sign in
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy ? (
+              <>
+                <Spinner />
+                Signing in…
+              </>
+            ) : (
+              'Sign in'
+            )}
           </Button>
         </form>
       </div>

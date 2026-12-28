@@ -1,4 +1,4 @@
-import { Spinner } from '@/components/kino/spinner';
+import { Spinner } from '@/components/ui/spinner';
 import { RasavaLogo } from '@/icons';
 
 export function LogoLoading({ label = 'Loading...' }: { label?: string }) {
