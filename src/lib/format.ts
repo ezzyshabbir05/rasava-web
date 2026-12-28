@@ -68,7 +68,7 @@ export function makeIdempotencyKey(): string {
 export function previewNewValidUntil(
   currentValidUntil: string | null,
   currentStatus: LicenseStatus,
-  totalMonths: number,
+  durationDays: number,
 ): string {
   const now = new Date();
   const canStack =
@@ -76,18 +76,6 @@ export function previewNewValidUntil(
     currentValidUntil !== null &&
     new Date(currentValidUntil) > now;
   const base = canStack ? new Date(currentValidUntil) : now;
-  // Compute month-end clamping explicitly in IST (UTC+05:30)
-  const istOffsetMs = 330 * 60 * 1000;
-  const ist = new Date(base.getTime() + istOffsetMs);
-  const year = ist.getUTCFullYear();
-  const month = ist.getUTCMonth() + totalMonths;
-  const day = ist.getUTCDate();
-  const targetYear = year + Math.floor(month / 12);
-  const targetMonth = ((month % 12) + 12) % 12;
-  const daysInTarget = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
-  const clampedDay = Math.min(day, daysInTarget);
-  const resultUtcMs =
-    Date.UTC(targetYear, targetMonth, clampedDay, ist.getUTCHours(), ist.getUTCMinutes(), ist.getUTCSeconds()) -
-    istOffsetMs;
+  const resultUtcMs = base.getTime() + Math.max(0, durationDays) * 86_400_000;
   return formatISTDate(new Date(resultUtcMs).toISOString());
 }

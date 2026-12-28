@@ -229,7 +229,7 @@ export function MenuPage({
           api.request<CatalogBundleDto>(`/api/v1/outlets/${outletId}/menu`),
           api.request<TaxGroupDto[]>('/api/v1/tax-groups').catch(() => [] as TaxGroupDto[]),
           api
-            .request<TablesBundleDto>(`/api/v1/outlets/${outletId}/tables`)
+            .request<TablesBundleDto>(`/api/v1/outlets/${outletId}/floorplan`)
             .catch(() => ({ sections: [], tables: [] })),
           api
             .request<KitchenStationDto[]>(`/api/v1/outlets/${outletId}/kitchen-stations`)
@@ -248,6 +248,14 @@ export function MenuPage({
     },
     [api, outletId],
   );
+
+  useEffect(() => {
+    setBundle(EMPTY_BUNDLE);
+    setTaxGroups([]);
+    setSections([]);
+    setKitchenStations([]);
+    setLoadError(null);
+  }, [outletId]);
 
   useEffect(() => {
     setSelectedCatId(ALL_CATEGORIES_ID);

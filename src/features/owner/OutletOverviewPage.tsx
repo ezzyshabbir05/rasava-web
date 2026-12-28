@@ -57,7 +57,13 @@ import {
   type OverviewRangePreset,
 } from '@/lib/date-ranges';
 import { daysBetween, formatDate } from '@/lib/dates';
-import { formatINR, formatISTDate, getErrorMessage, type RasavaApiClient } from '@/lib/index';
+import {
+  formatINR,
+  formatISTDate,
+  getErrorMessage,
+  licenseStatusLabel,
+  type RasavaApiClient,
+} from '@/lib/index';
 import type { WebRouteId } from '@/lib/navigation';
 import type { ChartConfig, ChartDatum } from '@/lib/chart-math';
 import type {
@@ -85,6 +91,28 @@ const INR_WHOLE: Intl.NumberFormatOptions = {
 const INT_FMT: Intl.NumberFormatOptions = {
   maximumFractionDigits: 0,
 };
+
+function formatStationStatus(status: string): string {
+  switch (status.toUpperCase()) {
+    case 'UNPAIRED':
+    case 'UNLINKED':
+      return 'not linked';
+    case 'REVOKED':
+      return 'revoked';
+    case 'PENDING':
+      return 'waiting to connect';
+    default:
+      return status.replaceAll('_', ' ').toLowerCase();
+  }
+}
+
+function formatPoStatus(status: string): string {
+  return status
+    .toLowerCase()
+    .split('_')
+    .map((w) => (w ? w[0]!.toUpperCase() + w.slice(1) : ''))
+    .join(' ');
+}
 
 function relativeDaysLabel(targetIso: string): string {
   const diff = daysBetween(todayIST(), targetIso.slice(0, 10));
@@ -189,6 +217,17 @@ export function OutletOverviewPage({
     },
     [api, outlet, windowSpec],
   );
+
+  useEffect(() => {
+    setCurrentSummary(null);
+    setPreviousSummary(null);
+    setStockVal(null);
+    setShifts([]);
+    setLeakage(null);
+    setZReports([]);
+    setPurchaseOrders([]);
+    setError(null);
+  }, [outlet?.id]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -458,15 +497,16 @@ export function OutletOverviewPage({
         id: 'station-unpaired',
         icon: MonitorSmartphoneIcon,
         tone: 'warning',
-        title: 'Master Station not linked',
-        description: `${outlet.master_station_code} is ${outlet.master_station_status.toLowerCase()}. Pair your billing terminal to sync orders.`,
-        actionLabel: 'Link station',
+        title: 'Billing PC not linked',
+        description: `Your billing PC is ${formatStationStatus(outlet.master_station_status)}. Pair it from Devices to sync orders.`,
+        actionLabel: 'Link device',
         onAction: () => onNavigate('owner-devices'),
       });
     }
 
     if (outlet.readiness && !outlet.readiness.ready_for_pairing) {
       const missing = outlet.readiness.missing_requirements ?? [];
+      const openMenu = outlet.readiness.active_menu_items_count === 0;
       list.push({
         id: 'readiness',
         icon: StoreIcon,
@@ -478,8 +518,8 @@ export function OutletOverviewPage({
             : 'Complete menu, staff, and outlet profile before going live.',
         metric: `${missing.length}`,
         metricCaption: missing.length === 1 ? 'step left' : 'steps left',
-        actionLabel: 'Open menu',
-        onAction: () => onNavigate(outlet.readiness?.active_menu_items_count === 0 ? 'owner-menu' : 'owner-settings'),
+        actionLabel: openMenu ? 'Open menu' : 'Open settings',
+        onAction: () => onNavigate(openMenu ? 'owner-menu' : 'owner-settings'),
       });
     }
 
@@ -547,7 +587,7 @@ export function OutletOverviewPage({
         relativeLabel: relativeDaysLabel(outlet.license.valid_until),
         icon: ClipboardCheckIcon,
         title: `${outlet.license.plan_name ?? 'Subscription'} renewal`,
-        subtitle: `${outlet.trade_name} · ${outlet.license.status.replaceAll('_', ' ').toLowerCase()}`,
+        subtitle: `${outlet.trade_name} · ${licenseStatusLabel(outlet.license.status)}`,
         amount: outlet.license.price_minor ? formatINR(outlet.license.price_minor) : undefined,
         onClick: () => onNavigate('owner-license'),
       });
@@ -559,13 +599,14 @@ export function OutletOverviewPage({
 
     for (const po of pendingPos) {
       const dateStr = po.expected_date || po.created_at || todayIST();
+      const poStatusLabel = formatPoStatus(po.status);
       list.push({
         id: `po-${po.id}`,
         dateLabel: formatDayHeading(dateStr),
-        relativeLabel: po.expected_date ? relativeDaysLabel(po.expected_date) : po.status,
+        relativeLabel: po.expected_date ? relativeDaysLabel(po.expected_date) : poStatusLabel,
         icon: ShoppingCartIcon,
         title: po.po_number || 'Purchase order',
-        subtitle: po.supplier_name ? `${po.supplier_name} · ${po.status}` : `Status: ${po.status}`,
+        subtitle: po.supplier_name ? `${po.supplier_name} · ${poStatusLabel}` : `Status: ${poStatusLabel}`,
         amount: po.total_minor ? formatINR(po.total_minor) : undefined,
         onClick: () => onNavigate('owner-procurement'),
       });

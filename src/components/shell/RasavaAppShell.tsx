@@ -97,7 +97,7 @@ const OWNER_OUTLET_NAV: NavEntry[] = [
   { id: 'owner-inventory', label: 'Inventory & Recipes', section: 'Outlet', icon: PackageIcon },
   { id: 'owner-procurement', label: 'Suppliers & Purchases', section: 'Outlet', icon: ShoppingCartIcon },
   { id: 'owner-license', label: 'Subscription & Billing', section: 'Outlet', icon: ShieldCheckIcon },
-  { id: 'owner-devices', label: 'Master Station', section: 'Outlet', icon: MonitorSmartphoneIcon },
+  { id: 'owner-devices', label: 'Devices', section: 'Outlet', icon: MonitorSmartphoneIcon },
 ];
 
 const OWNER_CONFIG_NAV: NavEntry[] = [

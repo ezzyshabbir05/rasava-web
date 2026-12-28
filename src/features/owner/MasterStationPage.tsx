@@ -1,8 +1,6 @@
 import {
   AlertCircleIcon,
   AlertTriangleIcon,
-  CheckIcon,
-  CopyIcon,
   LaptopIcon,
   Link2Icon,
   RefreshCwIcon,
@@ -117,8 +115,6 @@ function eventTypeBadge(type: string): {
       return { label: 'Revoked', variant: 'destructive' };
     case 'UNLINKED':
       return { label: 'Unlinked', variant: 'secondary' };
-    case 'RENAMED':
-      return { label: 'Renamed', variant: 'outline' };
     default:
       return { label: type.replaceAll('_', ' '), variant: 'outline' };
   }
@@ -209,9 +205,11 @@ export function MasterStationPage({
 }) {
   const [data, setData] = useState<MasterStationDetailResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copiedCode, setCopiedCode] = useState(false);
+  const [awaitingConnect, setAwaitingConnect] = useState<{
+    previousPairedAt: string | null;
+    startedAt: number;
+  } | null>(null);
 
   // Pair / Replace dialog state
   const [pairOpen, setPairOpen] = useState(false);
@@ -231,23 +229,26 @@ export function MasterStationPage({
 
   const fetchStation = useCallback(
     async (opts?: { silent?: boolean }) => {
-      if (!outlet) return;
-      if (opts?.silent) {
-        setRefreshing(true);
-      } else {
+      if (!outlet) return null;
+      if (!opts?.silent) {
         setLoading(true);
+        setError(null);
       }
-      setError(null);
       try {
         const res = await api.request<MasterStationDetailResponse>(
           `/api/v1/outlets/${outlet.id}/master-station`,
         );
         setData(res);
+        return res;
       } catch (err) {
-        setError(getErrorMessage(err, 'Could not load Master Station details.'));
+        if (!opts?.silent) {
+          setError(getErrorMessage(err, 'Could not load device details.'));
+        }
+        return null;
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (!opts?.silent) {
+          setLoading(false);
+        }
       }
     },
     [api, outlet],
@@ -255,28 +256,38 @@ export function MasterStationPage({
 
   useEffect(() => {
     setData(null);
+    setAwaitingConnect(null);
     if (outlet) {
       void fetchStation();
     }
   }, [outlet?.id, fetchStation]);
 
-  async function handleRefreshAll() {
-    await Promise.all([
-      fetchStation({ silent: true }),
-      onRefreshOutlets ? onRefreshOutlets() : Promise.resolve(),
-    ]);
-  }
-
-  async function handleCopyCode(code: string) {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopiedCode(true);
-      toast.success(`Copied ${code}`);
-      window.setTimeout(() => setCopiedCode(false), 1800);
-    } catch {
-      toast.error('Could not copy station code');
-    }
-  }
+  // After approving a pairing code, poll briefly until the billing PC completes its handshake.
+  useEffect(() => {
+    if (!awaitingConnect || !outlet) return;
+    let cancelled = false;
+    const timer = window.setInterval(async () => {
+      if (Date.now() - awaitingConnect.startedAt > 90_000) {
+        if (!cancelled) setAwaitingConnect(null);
+        return;
+      }
+      const latest = await fetchStation({ silent: true });
+      if (cancelled || !latest) return;
+      if (
+        latest.station.status === 'ACTIVE' &&
+        latest.station.paired_at &&
+        latest.station.paired_at !== awaitingConnect.previousPairedAt
+      ) {
+        setAwaitingConnect(null);
+        if (onRefreshOutlets) void onRefreshOutlets();
+        toast.success(`${latest.station.hostname || 'Billing PC'} is now connected`);
+      }
+    }, 2500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [awaitingConnect, outlet, fetchStation, onRefreshOutlets]);
 
   function openPairDialog() {
     setPairStep('code');
@@ -327,12 +338,17 @@ export function MasterStationPage({
         }),
       });
       setPairOpen(false);
+      setAwaitingConnect({
+        previousPairedAt: data?.station.paired_at ?? null,
+        startedAt: Date.now(),
+      });
       toast.success(
         res.replaces_active
-          ? `Approved replacement for ${res.station_code}. The new PC will finish connecting in a few seconds.`
-          : `Approved pairing for ${res.station_code}. The billing PC will connect in a few seconds.`,
+          ? 'Replacement approved. Waiting for the new billing PC to connect…'
+          : 'Pairing approved. Waiting for the billing PC to connect…',
       );
-      await handleRefreshAll();
+      void fetchStation({ silent: true });
+      if (onRefreshOutlets) void onRefreshOutlets();
     } catch (err) {
       setPairError(getErrorMessage(err, 'Could not approve this pairing request.'));
     } finally {
@@ -367,8 +383,22 @@ export function MasterStationPage({
         method: 'POST',
       });
       setRevokeOpen(false);
-      toast.success('Master Station revoked');
-      await handleRefreshAll();
+      setAwaitingConnect(null);
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              station: {
+                ...prev.station,
+                status: 'REVOKED',
+                revoked_at: new Date().toISOString(),
+              },
+            }
+          : prev,
+      );
+      toast.success('Device revoked');
+      void fetchStation({ silent: true });
+      if (onRefreshOutlets) void onRefreshOutlets();
     } catch (err) {
       toast.error(getErrorMessage(err, 'Could not revoke Master Station.'));
     } finally {
@@ -444,9 +474,9 @@ export function MasterStationPage({
   const badge = station ? stationStatusBadge(station.status) : null;
   const isReplacesActive = lookupResult?.current_station_status === 'ACTIVE';
   const stationTitle = station
-    ? station.status === 'ACTIVE' && station.hostname
-      ? station.hostname
-      : station.station_code
+    ? station.status === 'ACTIVE'
+      ? station.hostname || 'Billing PC'
+      : 'Billing PC'
     : '';
 
   return (
@@ -482,41 +512,24 @@ export function MasterStationPage({
         </Alert>
       ) : null}
 
+      {awaitingConnect ? (
+        <Alert>
+          <RefreshCwIcon className="animate-spin" />
+          <AlertTitle>Pairing approved</AlertTitle>
+          <AlertDescription>
+            Waiting for the billing PC to finish connecting. This page will update automatically.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       {station ? (
         <Card>
           <CardHeader className="border-b">
             <div className="flex flex-wrap items-center gap-2.5">
-              <CardTitle className={stationTitle === station.station_code ? 'font-mono text-base' : 'text-base'}>
-                {stationTitle}
-              </CardTitle>
+              <CardTitle className="text-base">{stationTitle}</CardTitle>
               {badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
             </div>
-            <CardDescription className="flex flex-wrap items-center gap-1.5">
-              <span>Station code</span>
-              <span className="text-foreground font-mono text-xs font-medium">
-                {station.station_code}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label="Copy station code"
-                onClick={() => void handleCopyCode(station.station_code)}
-              >
-                {copiedCode ? <CheckIcon /> : <CopyIcon />}
-              </Button>
-            </CardDescription>
             <CardAction className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={refreshing}
-                onClick={() => void handleRefreshAll()}
-              >
-                <RefreshCwIcon className={refreshing ? 'animate-spin' : undefined} />
-                Refresh
-              </Button>
               {canManage ? (
                 station.status === 'ACTIVE' ? (
                   <>
@@ -616,10 +629,10 @@ export function MasterStationPage({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Event</TableHead>
                   <TableHead>Computer</TableHead>
                   <TableHead>IP address</TableHead>
                   <TableHead>Actor</TableHead>
+                  <TableHead className="text-center">Event</TableHead>
                   <TableHead>Details</TableHead>
                   <TableHead className="text-right">Date &amp; time (IST)</TableHead>
                 </TableRow>
@@ -629,14 +642,16 @@ export function MasterStationPage({
                   const evBadge = eventTypeBadge(ev.event_type);
                   return (
                     <TableRow key={ev.id}>
-                      <TableCell>
-                        <Badge variant={evBadge.variant}>{evBadge.label}</Badge>
-                      </TableCell>
                       <TableCell>{ev.hostname || '—'}</TableCell>
                       <TableCell className="font-mono text-xs tabular-nums">
                         {ev.ip_address || '—'}
                       </TableCell>
                       <TableCell>{formatRoleLabel(ev.actor_role)}</TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant={evBadge.variant} className="mx-auto">
+                          {evBadge.label}
+                        </Badge>
+                      </TableCell>
                       <TableCell className="text-muted-foreground max-w-xs truncate">
                         {ev.reason || '—'}
                       </TableCell>
@@ -723,7 +738,7 @@ export function MasterStationPage({
                   <AlertDescription>
                     Approving will immediately sign out{' '}
                     <span className="font-medium">
-                      {lookupResult.current_hostname || lookupResult.current_station_code}
+                      {lookupResult.current_hostname || 'the current billing PC'}
                     </span>{' '}
                     and switch this outlet&apos;s Master Station to the new PC.
                   </AlertDescription>
@@ -810,7 +825,7 @@ export function MasterStationPage({
             <AlertDialogDescription>
               This immediately signs out{' '}
               <span className="text-foreground font-medium">
-                {station?.hostname || station?.station_code}
+                {station?.hostname || 'the current billing PC'}
               </span>{' '}
               and invalidates its billing lease. Offline billing will remain blocked on that PC
               until you re-link a Master Station.

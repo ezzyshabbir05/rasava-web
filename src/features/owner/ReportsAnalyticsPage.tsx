@@ -190,6 +190,21 @@ export function ReportsAnalyticsPage({
   );
 
   useEffect(() => {
+    setSummary(null);
+    setPrevSummary(null);
+    setItems([]);
+    setTaxReport(null);
+    setGstr1(null);
+    setTenders([]);
+    setShifts([]);
+    setZReports([]);
+    setPeakHours(null);
+    setLeakage(null);
+    setAccounting(null);
+    setError(null);
+  }, [outlet?.id]);
+
+  useEffect(() => {
     const controller = new AbortController();
     void loadSummary(controller.signal);
     return () => controller.abort();
@@ -217,6 +232,10 @@ export function ReportsAnalyticsPage({
           if (!signal.aborted) {
             if (tRes.status === 'fulfilled') setTaxReport(tRes.value);
             if (gRes.status === 'fulfilled') setGstr1(gRes.value);
+            const failed = [tRes, gRes].find((r) => r.status === 'rejected');
+            if (failed && failed.status === 'rejected') {
+              setError(getErrorMessage(failed.reason, 'Could not load tax report details.'));
+            }
           }
         } else if (activeTab === 'tenders') {
           const [tdRes, shRes, zRes] = await Promise.allSettled([
@@ -228,6 +247,10 @@ export function ReportsAnalyticsPage({
             if (tdRes.status === 'fulfilled') setTenders(tdRes.value);
             if (shRes.status === 'fulfilled') setShifts(shRes.value);
             if (zRes.status === 'fulfilled') setZReports(zRes.value);
+            const failed = [tdRes, shRes, zRes].find((r) => r.status === 'rejected');
+            if (failed && failed.status === 'rejected') {
+              setError(getErrorMessage(failed.reason, 'Could not load tender or shift report details.'));
+            }
           }
         } else if (activeTab === 'peak') {
           const res = await api.request<PeakHoursResponse>(`/api/v1/outlets/${oid}/reports/peak-hours?${q}`, { signal });
@@ -240,6 +263,10 @@ export function ReportsAnalyticsPage({
           if (!signal.aborted) {
             if (lRes.status === 'fulfilled') setLeakage(lRes.value);
             if (aRes.status === 'fulfilled') setAccounting(aRes.value);
+            const failed = [lRes, aRes].find((r) => r.status === 'rejected');
+            if (failed && failed.status === 'rejected') {
+              setError(getErrorMessage(failed.reason, 'Could not load leakage or accounting details.'));
+            }
           }
         }
       } catch (err) {

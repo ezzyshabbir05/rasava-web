@@ -51,7 +51,7 @@ export function routeTitle(route: WebRouteId): string {
     case 'owner-license':
       return 'Subscription & Billing';
     case 'owner-devices':
-      return 'Master Station';
+      return 'Devices';
     case 'owner-menu':
       return 'Outlet Menu';
     case 'owner-floorplan':

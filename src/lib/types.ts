@@ -56,14 +56,10 @@ export interface PlanDto {
   code: string;
   name: string;
   description: string;
-  billing_cycle: string;
   price_minor: number;
-  currency_code: string;
   is_tax_applicable: boolean;
   gst_rate_bps: number;
-  paid_months: number;
-  bonus_months: number;
-  total_months: number;
+  duration_days: number;
   grace_days: number;
   is_active: boolean;
 }
@@ -77,15 +73,13 @@ export interface LicenseSummary {
   plan_code: string | null;
   plan_name: string | null;
   price_minor: number | null;
-  paid_months: number | null;
-  bonus_months: number | null;
+  duration_days: number | null;
   starts_at: string | null;
   valid_until: string | null;
   grace_until: string | null;
   days_remaining: number;
   license_version: number;
   suspended_reason: string | null;
-  admin_notes: string | null;
 }
 
 export type OutletType =
@@ -185,9 +179,7 @@ export interface MasterStationDto {
   id: string;
   outlet_id: string;
   station_code: string;
-  display_name: string;
   status: StationStatus;
-  has_previous_hardware: boolean;
   hostname: string | null;
   os_info: string | null;
   app_version: string | null;
@@ -221,7 +213,6 @@ export interface PairingLookupResponse {
   app_version: string | null;
   ip_address: string | null;
   expires_at: string;
-  is_same_hardware: boolean | null;
   current_station_status: StationStatus | null;
   current_station_code: string | null;
   current_hostname: string | null;
@@ -231,7 +222,6 @@ export interface PairingApprovalResponse {
   request_id: string;
   outlet_id: string;
   station_code: string;
-  is_same_hardware: boolean;
   replaces_active: boolean;
   expires_at: string;
 }
@@ -242,9 +232,7 @@ export interface LicenseTransactionDto {
   plan_code: string | null;
   plan_name: string | null;
   action: string;
-  paid_months: number;
-  bonus_months: number;
-  extra_days: number;
+  duration_days: number;
   base_amount_minor: number;
   discount_minor: number;
   gst_amount_minor: number;
@@ -275,8 +263,7 @@ export interface ReceiptDto {
   pincode: string;
   phone: string;
   plan_name: string | null;
-  paid_months: number;
-  bonus_months: number;
+  duration_days: number;
   base_amount_minor: number;
   discount_minor: number;
   gst_amount_minor: number;

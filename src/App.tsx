@@ -9,6 +9,7 @@ import { MasterStationPage } from './features/owner/MasterStationPage.tsx';
 import { MenuPage } from './features/owner/MenuPage.tsx';
 import { OutletOverviewPage } from './features/owner/OutletOverviewPage.tsx';
 import { ReportsAnalyticsPage } from './features/owner/ReportsAnalyticsPage.tsx';
+import { SubscriptionBillingPage } from './features/owner/SubscriptionBillingPage.tsx';
 import { Button } from './components/ui/button.tsx';
 import {
   Dialog,
@@ -307,6 +308,8 @@ export default function App() {
             />
           ) : route === 'owner-menu' ? (
             <MenuPage api={api} outlet={selectedOutlet} outlets={outlets} />
+          ) : route === 'owner-license' ? (
+            <SubscriptionBillingPage api={api} outlet={selectedOutlet} />
           ) : (
             <PagePlaceholder
               icon={PlaceholderIcon}
