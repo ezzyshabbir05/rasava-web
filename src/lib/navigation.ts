@@ -5,12 +5,6 @@ export type AdminRouteId =
   | 'admin-plans'
   | 'admin-audit';
 
-export type HoRouteId =
-  | 'ho-overview'
-  | 'ho-reports'
-  | 'ho-outlets'
-  | 'ho-staff';
-
 export type OwnerRouteId =
   | 'owner-overview'
   | 'owner-reports'
@@ -24,14 +18,10 @@ export type OwnerRouteId =
   | 'owner-billing'
   | 'owner-settings';
 
-export type WebRouteId = AdminRouteId | HoRouteId | OwnerRouteId;
+export type WebRouteId = AdminRouteId | OwnerRouteId;
 
 export function isPlatformAdminRole(role: string): boolean {
   return role === 'SUPER_ADMIN' || role === 'SUPPORT_ADMIN';
-}
-
-export function isHoRoute(route: WebRouteId): route is HoRouteId {
-  return route.startsWith('ho-');
 }
 
 export function defaultRouteForRole(role: string): WebRouteId {
@@ -50,14 +40,6 @@ export function routeTitle(route: WebRouteId): string {
       return 'Subscription Plans';
     case 'admin-audit':
       return 'Security & Audit Log';
-    case 'ho-overview':
-      return 'Head Office Overview';
-    case 'ho-reports':
-      return 'Brand Analytics';
-    case 'ho-outlets':
-      return 'All Outlets';
-    case 'ho-staff':
-      return 'All Staff & Roles';
     case 'owner-overview':
       return 'Outlet Overview';
     case 'owner-reports':
@@ -103,10 +85,6 @@ export function readInitialHashRoute(role: string): WebRouteId {
     'admin-audit',
   ];
   const ownerRoutes: WebRouteId[] = [
-    'ho-overview',
-    'ho-reports',
-    'ho-outlets',
-    'ho-staff',
     'owner-overview',
     'owner-reports',
     'owner-inventory',

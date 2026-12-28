@@ -1,17 +1,16 @@
-import { Center } from '@astryxdesign/core/Center';
-import { VStack } from '@astryxdesign/core/Layout';
-import { Spinner } from '@astryxdesign/core/Spinner';
-import { Text } from '@astryxdesign/core/Text';
+import { Spinner } from '@/components/kino/spinner';
+import { RasavaLogo } from '@/icons';
 
-export function LogoLoading({ label = 'Loading Rasava Cloud...' }: { label?: string }) {
+export function LogoLoading({ label = 'Loading...' }: { label?: string }) {
   return (
-    <Center axis="both" height="100%">
-      <VStack gap={3} hAlign="center">
-        <Spinner size="lg" />
-        <Text type="supporting" color="secondary" size="sm">
-          {label}
-        </Text>
-      </VStack>
-    </Center>
+    <div className="flex flex-col items-center justify-center gap-3 text-center">
+      <div className="bg-foreground text-background flex size-10 items-center justify-center rounded-lg">
+        <RasavaLogo className="size-5" />
+      </div>
+      <div className="text-muted-foreground flex items-center gap-2 text-sm">
+        <Spinner className="h-3.5 w-3.5" />
+        <span>{label}</span>
+      </div>
+    </div>
   );
 }

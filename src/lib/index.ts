@@ -1,14 +1,6 @@
 export * from './types.ts';
 export * from './format.ts';
 export * from './api.ts';
-export {
-  LicenseBadge,
-  StationStatusBadge,
-  StationEventBadge,
-  ReceiptStatusBadge,
-  TransactionActionBadge,
-  PairingOutcomeBadge,
-} from './badges.tsx';
 
 export const INDIA_GST_STATES: Record<string, string> = {
   '01': 'Jammu & Kashmir',

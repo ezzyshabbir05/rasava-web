@@ -1,9 +1,14 @@
+import { AlertTriangleIcon } from 'lucide-react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { Button } from '@astryxdesign/core/Button';
-import { Card } from '@astryxdesign/core/Card';
-import { Center } from '@astryxdesign/core/Center';
-import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { HStack } from '@astryxdesign/core/Layout';
+import { Button } from '@/components/kino/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/kino/empty';
 
 export interface ErrorBoundaryProps {
   children: ReactNode;
@@ -43,31 +48,28 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   render() {
     if (!this.state.hasError) return this.props.children;
     const isApp = this.props.scope !== 'section';
-    const content = (
-      <EmptyState
-        title="Unable to display this screen"
-        description="Something unexpected happened. Try again or reload the page."
-        actions={
-          <HStack gap={2}>
-            <Button label="Try Again" variant="primary" onClick={this.handleReset} />
-            {isApp && <Button label="Reload" variant="secondary" onClick={this.handleReload} />}
-          </HStack>
-        }
-      />
-    );
-    if (isApp) {
-      return (
-        <Center axis="both" height="100%" padding={6}>
-          <Card padding={6} width="100%" maxWidth={480}>
-            {content}
-          </Card>
-        </Center>
-      );
-    }
     return (
-      <Center axis="both" padding={6} width="100%">
-        {content}
-      </Center>
+      <div className={isApp ? 'flex h-full items-center justify-center p-6' : 'flex min-h-[60vh] items-center justify-center p-6'}>
+        <Empty variant="outline" className="max-w-md flex-none">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <AlertTriangleIcon />
+            </EmptyMedia>
+            <EmptyTitle>Unable to display this screen</EmptyTitle>
+            <EmptyDescription>
+              Something unexpected happened. Try again or reload the page.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onClick={this.handleReset}>Try Again</Button>
+            {isApp ? (
+              <Button variant="outline" onClick={this.handleReload}>
+                Reload
+              </Button>
+            ) : null}
+          </EmptyContent>
+        </Empty>
+      </div>
     );
   }
 }

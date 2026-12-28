@@ -1,26 +1,24 @@
+import { KeyRoundIcon, LinkIcon, PlusIcon, StoreIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Center } from '@astryxdesign/core/Center';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { LoginPage } from './components/LoginPage.tsx';
 import { LogoLoading } from './components/LogoLoading.tsx';
-import { AccountSecurityDialog } from './components/AccountSecurityDialog.tsx';
-import { CloudShell } from './components/CloudShell.tsx';
-import { ErrorBoundary } from './components/ErrorBoundary.tsx';
-import { AdminWorkspace } from './features/admin/AdminWorkspace.tsx';
-import { AccountSecuritySetupPage } from './features/owner/AccountSecuritySetupPage.tsx';
-import { AddOutletDialog } from './features/owner/AddOutletDialog.tsx';
-import { HeadOfficeWorkspace } from './features/owner/HeadOfficeWorkspace.tsx';
-import { LinkStationPage } from './features/owner/LinkStationPage.tsx';
-import { OutletSetupWizardPage } from './features/owner/OutletSetupWizardPage.tsx';
-import { OwnerWorkspace } from './features/owner/OwnerWorkspace.tsx';
+import { PagePlaceholder } from './components/shell/PagePlaceholder.tsx';
+import { ALL_NAV_ENTRIES, RasavaAppShell } from './components/shell/RasavaAppShell.tsx';
+import { Button } from './components/kino/button.tsx';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from './components/kino/dialog.tsx';
 import { DEFAULT_API_BASE_URL, RasavaApiClient, type OutletDto, type UserProfile } from './lib/index.ts';
 import {
-  isHoRoute,
   isPlatformAdminRole,
   readInitialHashRoute,
+  routeTitle,
   syncHashRoute,
-  type AdminRouteId,
-  type HoRouteId,
-  type OwnerRouteId,
   type WebRouteId,
 } from './lib/navigation.ts';
 
@@ -37,17 +35,11 @@ export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [route, setRoute] = useState<WebRouteId>('owner-overview');
   const [securityOpen, setSecurityOpen] = useState(false);
+  const [addOutletOpen, setAddOutletOpen] = useState(false);
 
-  // Admin sidebar state (kept for AdminWorkspace callback compatibility)
-  const [, setAdminCounts] = useState({ outlets: 0, tenants: 0 });
-
-  // Owner shared outlet state
   const [outlets, setOutlets] = useState<OutletDto[]>([]);
   const [outletsLoaded, setOutletsLoaded] = useState(false);
   const [selectedOutletId, setSelectedOutletId] = useState<string | null>(null);
-  const [setupOutletId, setSetupOutletId] = useState<string | null>(null);
-  const [showAddOutlet, setShowAddOutlet] = useState(false);
-  const [showLinkModal, setShowLinkModal] = useState(false);
   const [linkCodeFromUrl, setLinkCodeFromUrl] = useState<string | null>(() => {
     const fromHash = parseLinkCodeFromHash(window.location.hash);
     if (fromHash !== null) {
@@ -83,7 +75,6 @@ export default function App() {
           setOutlets([]);
           setOutletsLoaded(false);
           setSelectedOutletId(null);
-          setSetupOutletId(null);
         },
         onSessionSynced: (auth) => {
           setUser(auth.user);
@@ -101,7 +92,7 @@ export default function App() {
       setOutlets(list);
       setSelectedOutletId((prev) => (prev && list.some((o) => o.id === prev) ? prev : list[0]?.id ?? null));
     } catch {
-      // handled in workspace
+      // ignore until pages are rebuilt
     } finally {
       setOutletsLoaded(true);
     }
@@ -159,13 +150,6 @@ export default function App() {
     syncHashRoute(next);
   }, []);
 
-  // Keep single-outlet brands out of Head Office routes
-  useEffect(() => {
-    if (user && !isPlatformAdminRole(user.role) && outletsLoaded && outlets.length < 2 && isHoRoute(route)) {
-      navigate('owner-overview');
-    }
-  }, [user, outletsLoaded, outlets.length, route, navigate]);
-
   async function handleLogout() {
     try {
       await api.request('/api/v1/auth/logout', { method: 'POST', body: '{}' });
@@ -177,14 +161,13 @@ export default function App() {
     setOutlets([]);
     setOutletsLoaded(false);
     setSelectedOutletId(null);
-    setSetupOutletId(null);
   }
 
   if (booting) {
     return (
-      <Center axis="both" height="100%">
+      <div className="flex h-full items-center justify-center p-6">
         <LogoLoading label="Loading Rasava Cloud..." />
-      </Center>
+      </div>
     );
   }
 
@@ -220,88 +203,70 @@ export default function App() {
   }
 
   const isAdmin = isPlatformAdminRole(user.role);
-  const selectedOutlet = outlets.find((o) => o.id === selectedOutletId) ?? outlets[0] ?? null;
 
-  // 1) Mandatory account security gate (only password, full name, phone — no outlet coupling)
   if (!isAdmin && user.must_change_password) {
     return (
-      <AccountSecuritySetupPage
-        api={api}
-        user={user}
-        onCompleted={(updatedUser) => {
-          setUser(updatedUser);
-          void loadOwnerOutlets();
-        }}
-        onLogout={() => void handleLogout()}
-      />
+      <div className="bg-sidebar flex h-full items-center justify-center p-6">
+        <div className="w-full max-w-md">
+          <PagePlaceholder
+            icon={KeyRoundIcon}
+            title="Account security setup"
+            description="This pre-shell setup screen will be rebuilt next."
+            actions={
+              <Button variant="outline" onClick={() => void handleLogout()}>
+                Sign out
+              </Button>
+            }
+          />
+        </div>
+      </div>
     );
   }
 
-  // Wait briefly for outlets to load so single-outlet onboarding doesn't flash the shell
   if (!isAdmin && !outletsLoaded) {
     return (
-      <Center axis="both" height="100%">
+      <div className="flex h-full items-center justify-center p-6">
         <LogoLoading label="Loading your outlets..." />
-      </Center>
+      </div>
     );
   }
 
-  // 2) Deep-link pairing approval page (`#/link?code=K7M-4PX`)
   if (!isAdmin && linkCodeFromUrl !== null) {
     return (
-      <LinkStationPage
-        api={api}
-        outlets={outlets}
-        initialCode={linkCodeFromUrl}
-        onApproved={async (oid) => {
-          clearPendingLinkCode();
-          setSelectedOutletId(oid);
-          await loadOwnerOutlets();
-          navigate('owner-devices');
-        }}
-        onCancel={() => {
-          clearPendingLinkCode();
-          navigate('owner-devices');
-        }}
-      />
+      <div className="bg-sidebar flex h-full items-center justify-center p-6">
+        <div className="w-full max-w-md">
+          <PagePlaceholder
+            icon={LinkIcon}
+            title="Link billing station"
+            description={
+              linkCodeFromUrl
+                ? `Station pairing code ${linkCodeFromUrl} received. This screen will be rebuilt next.`
+                : 'Station pairing flow will be rebuilt next.'
+            }
+            actions={
+              <Button
+                variant="outline"
+                onClick={() => {
+                  clearPendingLinkCode();
+                  navigate('owner-devices');
+                }}
+              >
+                Back to app shell
+              </Button>
+            }
+          />
+        </div>
+      </div>
     );
   }
 
-  // 3) Per-outlet setup wizard (explicitly launched OR auto-shown for a brand's first unconfigured outlet)
-  const firstOutletNeedsSetup = !isAdmin && outlets.length === 1 && !outlets[0].setup_completed_at;
-  const activeSetupOutletId = setupOutletId ?? (firstOutletNeedsSetup ? outlets[0].id : null);
-  const activeSetupOutlet = activeSetupOutletId
-    ? outlets.find((o) => o.id === activeSetupOutletId) ?? null
-    : null;
-
-  if (!isAdmin && activeSetupOutlet) {
-    return (
-      <OutletSetupWizardPage
-        api={api}
-        outlet={activeSetupOutlet}
-        otherOutlets={outlets.filter((o) => o.id !== activeSetupOutlet.id)}
-        onCompleted={async (updated) => {
-          setSetupOutletId(null);
-          setSelectedOutletId(updated.id);
-          await loadOwnerOutlets();
-          navigate('owner-overview');
-        }}
-        onCancel={
-          firstOutletNeedsSetup
-            ? undefined
-            : () => {
-                setSetupOutletId(null);
-              }
-        }
-      />
-    );
-  }
-
-  const inHeadOffice = !isAdmin && outlets.length >= 2 && isHoRoute(route);
+  const selectedOutlet = outlets.find((o) => o.id === selectedOutletId) ?? outlets[0] ?? null;
+  const activeEntry = ALL_NAV_ENTRIES.find((e) => e.id === route);
+  const PlaceholderIcon = activeEntry?.icon ?? StoreIcon;
 
   return (
     <>
-      <CloudShell
+      <RasavaAppShell
         user={user}
         route={route}
         onSelectRoute={navigate}
@@ -313,85 +278,48 @@ export default function App() {
           setSelectedOutletId(id);
           if (!route.startsWith('owner-')) navigate('owner-overview');
         }}
-        onSelectHeadOffice={() => navigate('ho-overview')}
-        onAddOutlet={() => setShowAddOutlet(true)}
-        onLinkStation={() => {
-          navigate('owner-devices');
-          setShowLinkModal(true);
-        }}
-        canLinkStation={Boolean(selectedOutlet?.readiness?.ready_for_pairing)}
+        onAddOutlet={!isAdmin ? () => setAddOutletOpen(true) : undefined}
       >
         <ErrorBoundary scope="section" resetKey={route}>
-        {isAdmin ? (
-          <AdminWorkspace
-            api={api}
-            route={(route.startsWith('admin-') ? route : 'admin-overview') as AdminRouteId}
-            onNavigate={navigate}
-            onCountsChange={setAdminCounts}
+          <PagePlaceholder
+            icon={PlaceholderIcon}
+            title={routeTitle(route)}
+            description={
+              !isAdmin && selectedOutlet && route.startsWith('owner-')
+                ? `Ready to build ${routeTitle(route)} for ${selectedOutlet.trade_name}.`
+                : `Ready to build ${routeTitle(route)} with Kino & shadcn/ui.`
+            }
           />
-        ) : inHeadOffice ? (
-          <HeadOfficeWorkspace
-            api={api}
-            route={route as HoRouteId}
-            outlets={outlets}
-            onOpenOutlet={(oid) => {
-              setSelectedOutletId(oid);
-              navigate('owner-overview');
-            }}
-            onFinishOutletSetup={(oid) => {
-              setSelectedOutletId(oid);
-              setSetupOutletId(oid);
-            }}
-            onAddOutlet={() => setShowAddOutlet(true)}
-            onNavigate={(next) => navigate(next)}
-          />
-        ) : (
-          <OwnerWorkspace
-            api={api}
-            route={(route.startsWith('owner-') ? route : 'owner-overview') as OwnerRouteId}
-            onNavigate={(next) => navigate(next)}
-            outlets={outlets}
-            selectedOutlet={selectedOutlet}
-            onOutletsReload={loadOwnerOutlets}
-            onOpenAddOutlet={() => setShowAddOutlet(true)}
-            onStartOutletSetup={(oid) => {
-              setSelectedOutletId(oid);
-              setSetupOutletId(oid);
-            }}
-            showLinkModal={showLinkModal}
-            setShowLinkModal={setShowLinkModal}
-          />
-        )}
         </ErrorBoundary>
-      </CloudShell>
+      </RasavaAppShell>
 
-      {!isAdmin && (
-        <AddOutletDialog
-          api={api}
-          isOpen={showAddOutlet}
-          onClose={() => setShowAddOutlet(false)}
-          existingOutlets={outlets}
-          onCreated={async (created) => {
-            await loadOwnerOutlets();
-            setSelectedOutletId(created.id);
-            setSetupOutletId(created.id);
-          }}
-        />
-      )}
+      <Dialog open={securityOpen} onOpenChange={setSecurityOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Account security</DialogTitle>
+            <DialogDescription>Password and active sessions will be rebuilt here.</DialogDescription>
+          </DialogHeader>
+          <PagePlaceholder
+            icon={KeyRoundIcon}
+            title="Coming next"
+            description="We will rebuild account security controls from scratch."
+          />
+        </DialogContent>
+      </Dialog>
 
-      <AccountSecurityDialog
-        api={api}
-        isOpen={securityOpen}
-        onOpenChange={setSecurityOpen}
-        onSignedOut={() => {
-          api.announceLogout();
-          setUser(null);
-          setOutlets([]);
-          setOutletsLoaded(false);
-          setSelectedOutletId(null);
-          setSetupOutletId(null);
-        }}
-      />
+      <Dialog open={addOutletOpen} onOpenChange={setAddOutletOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add new outlet</DialogTitle>
+            <DialogDescription>Outlet creation flow will be rebuilt here.</DialogDescription>
+          </DialogHeader>
+          <PagePlaceholder
+            icon={PlusIcon}
+            title="Coming next"
+            description="We will rebuild the add outlet dialog from scratch."
+          />
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
