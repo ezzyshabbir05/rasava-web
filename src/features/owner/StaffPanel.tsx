@@ -495,7 +495,7 @@ export function StaffPanel({
         isOpen={showAdd}
         onClose={() => setShowAdd(false)}
         title="Add POS Staff Account"
-        subtitle="Assign role and password for offline terminal sign-in and manager approvals."
+        subtitle="Create a staff login and assign a role."
         width={480}
         errorTitle="Could Not Add Staff Account"
         errorMessage={err}
@@ -553,7 +553,7 @@ export function StaffPanel({
         isOpen={showAssignExisting}
         onClose={() => setShowAssignExisting(false)}
         title="Assign Existing Staff"
-        subtitle="Grant an existing brand staff member access to this outlet."
+        subtitle="Assign an existing staff member to this outlet."
         width={420}
         submitLabel="Assign to Outlet"
         isSubmitting={busy}
@@ -577,7 +577,7 @@ export function StaffPanel({
         isOpen={Boolean(editOutletsTarget)}
         onClose={() => setEditOutletsTarget(null)}
         title={`Outlet Access — ${editOutletsTarget?.full_name ?? ''}`}
-        subtitle="Choose which outlets this staff member can sign in to."
+        subtitle="Select outlets this staff member can access."
         width={440}
         submitLabel="Save Access"
         isSubmitting={busy}
@@ -601,7 +601,7 @@ export function StaffPanel({
         isOpen={Boolean(resetTarget)}
         onClose={() => setResetTarget(null)}
         title={`Reset password for @${resetTarget?.username ?? ''}`}
-        subtitle="Updates immediately on Rasava Cloud and syncs to assigned Master Stations."
+        subtitle="Changes apply to assigned terminals automatically."
         width={420}
         submitLabel="Update Password"
         isSubmitting={busy}

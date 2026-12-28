@@ -166,8 +166,8 @@ export function BillingSettingsPanel({
                     { value: 'NEAREST_HALF', label: 'Nearest ₹0.50' },
                     { value: 'NONE', label: 'Exact paise (None)' },
                   ]}
-                  value={settings.round_off_mode}
-                  onChange={(v) => v && setSettings({ ...settings, round_off_mode: v })}
+                  value={settings.rounding_mode}
+                  onChange={(v) => v && setSettings({ ...settings, rounding_mode: v })}
                 />
               </Grid>
               <Grid columns={{ minWidth: 180, max: 4, repeat: 'fit' }} gap={3}>
@@ -183,27 +183,72 @@ export function BillingSettingsPanel({
                 />
                 <NumberInput
                   label="KDS Warning (min)"
-                  value={settings.kds_warning_min}
-                  onChange={(v) => setSettings({ ...settings, kds_warning_min: v || 10 })}
+                  value={settings.kds_warning_minutes}
+                  onChange={(v) => setSettings({ ...settings, kds_warning_minutes: v || 10 })}
                   min={1}
                 />
                 <NumberInput
                   label="KDS Overdue (min)"
-                  value={settings.kds_overdue_min}
-                  onChange={(v) => setSettings({ ...settings, kds_overdue_min: v || 20 })}
+                  value={settings.kds_overdue_minutes}
+                  onChange={(v) => setSettings({ ...settings, kds_overdue_minutes: v || 20 })}
                   min={1}
                 />
               </Grid>
               <Grid columns={{ minWidth: 220, max: 2, repeat: 'fit' }} gap={3}>
                 <Switch
                   label="Require Manager Approval to Cancel Bill / KOT"
-                  value={settings.require_manager_approval_for_cancel}
-                  onChange={(checked) => setSettings({ ...settings, require_manager_approval_for_cancel: checked })}
+                  value={settings.require_approval_for_cancel}
+                  onChange={(checked) => setSettings({ ...settings, require_approval_for_cancel: checked })}
                 />
                 <Switch
                   label="Require Manager Approval to Reprint Bill"
-                  value={settings.require_manager_approval_for_reprint}
-                  onChange={(checked) => setSettings({ ...settings, require_manager_approval_for_reprint: checked })}
+                  value={settings.require_approval_for_reprint}
+                  onChange={(checked) => setSettings({ ...settings, require_approval_for_reprint: checked })}
+                />
+              </Grid>
+              <Grid columns={{ minWidth: 220, max: 2, repeat: 'fit' }} gap={3}>
+                <TextInput
+                  label="UPI ID (VPA) for Bill QR"
+                  placeholder="e.g. rasava@okhdfcbank"
+                  value={settings.upi_vpa || ''}
+                  onChange={(v) => setSettings({ ...settings, upi_vpa: v || null })}
+                />
+                <TextInput
+                  label="UPI Payee Name"
+                  placeholder="Displayed on customer UPI app"
+                  value={settings.upi_payee_name || ''}
+                  onChange={(v) => setSettings({ ...settings, upi_payee_name: v || null })}
+                />
+              </Grid>
+              <Grid columns={{ minWidth: 220, max: 2, repeat: 'fit' }} gap={3}>
+                <TextInput
+                  label="Receipt Header Line"
+                  placeholder="Optional tagline or branch note"
+                  value={settings.receipt_header || ''}
+                  onChange={(v) => setSettings({ ...settings, receipt_header: v })}
+                />
+                <TextInput
+                  label="Receipt Footer Line"
+                  placeholder="Thank you! Visit again."
+                  value={settings.receipt_footer || ''}
+                  onChange={(v) => setSettings({ ...settings, receipt_footer: v })}
+                />
+              </Grid>
+              <Grid columns={{ minWidth: 180, max: 3, repeat: 'fit' }} gap={3}>
+                <Switch
+                  label="Print Dynamic UPI QR on Bills"
+                  value={Boolean(settings.print_upi_qr)}
+                  onChange={(checked) => setSettings({ ...settings, print_upi_qr: checked })}
+                />
+                <Switch
+                  label="Auto-Print KOTs by Kitchen Station"
+                  value={Boolean(settings.auto_print_kot)}
+                  onChange={(checked) => setSettings({ ...settings, auto_print_kot: checked })}
+                />
+                <Switch
+                  label="Auto-Print Bill on Generate"
+                  value={Boolean(settings.auto_print_bill)}
+                  onChange={(checked) => setSettings({ ...settings, auto_print_bill: checked })}
                 />
               </Grid>
               <HStack justify="end" width="100%">

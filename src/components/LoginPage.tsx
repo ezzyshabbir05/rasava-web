@@ -11,7 +11,6 @@ import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout';
 import { Section } from '@astryxdesign/core/Section';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { ShieldCheck } from 'lucide-react';
 import { RasavaLogo } from '../icons.tsx';
 import { ThemeToggleButton } from '../lib/theme.tsx';
 import { ApiError, type AuthResponse, type RasavaApiClient } from '../lib/index.ts';
@@ -70,14 +69,14 @@ export function LoginPage({
                   <VStack gap={4} width="100%" justify="center" height="100%">
                     <VStack gap={1.5} width="100%">
                       <Heading level={2} weight="bold">
-                        Welcome back
+                        Sign in
                       </Heading>
                       <Text color="secondary" size="sm">
-                        Sign in with your Rasava account. New restaurants are provisioned by Rasava Admin.
+                        Manage your outlets and operations.
                       </Text>
                     </VStack>
 
-                    {error && <Banner status="error" title="Authentication Error" description={error} />}
+                    {error && <Banner status="error" title="Sign in failed" description={error} />}
 
                     <form onSubmit={handleLogin}>
                       <FormLayout>
@@ -114,12 +113,9 @@ export function LoginPage({
                   </VStack>
                 </StackItem>
 
-                <HStack gap={1.5} hAlign="center" vAlign="center" width="100%">
-                  <Icon icon={ShieldCheck} size="sm" color="secondary" />
-                  <Text type="supporting" color="secondary">
-                    Secured by Rasava Cloud
-                  </Text>
-                </HStack>
+                <Text type="supporting" color="secondary" justify="center">
+                  Rasava Hospitality Platform
+                </Text>
               </VStack>
             </Section>
 

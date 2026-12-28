@@ -191,11 +191,24 @@ export class RasavaApiClient {
       headers.set('Idempotency-Key', idempotencyKey);
     }
 
-    let res = await fetch(`${this.baseUrl}${path}`, {
-      ...rest,
-      headers,
-      credentials: 'include',
-    });
+    let res: Response;
+    const performFetch = async () => {
+      try {
+        return await fetch(`${this.baseUrl}${path}`, {
+          ...rest,
+          headers,
+          credentials: 'include',
+          signal: rest.signal ?? AbortSignal.timeout(20000),
+        });
+      } catch (err) {
+        if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+          throw new ApiError(408, 'REQUEST_TIMEOUT', 'The request timed out. Please try again.');
+        }
+        throw new ApiError(0, 'NETWORK_ERROR', 'Unable to reach Rasava Cloud. Check your internet connection.');
+      }
+    };
+
+    res = await performFetch();
 
     if (
       res.status === 401 &&
@@ -206,11 +219,7 @@ export class RasavaApiClient {
       const outcome = await this.refreshWithOutcome();
       if (outcome.auth) {
         headers.set('Authorization', `Bearer ${outcome.auth.access_token}`);
-        res = await fetch(`${this.baseUrl}${path}`, {
-          ...rest,
-          headers,
-          credentials: 'include',
-        });
+        res = await performFetch();
       } else if (outcome.authRejected) {
         this.onAuthLost?.();
       }
@@ -230,13 +239,29 @@ export class RasavaApiClient {
 
     if (!res.ok) {
       const errObj = (json as { error?: { code?: string; message?: string } } | null)?.error;
+      const fallbackMessage =
+        res.status === 429
+          ? 'Too many requests. Please wait a moment and try again.'
+          : res.status === 502 || res.status === 503 || res.status === 504
+            ? 'Service is temporarily unavailable. Please try again shortly.'
+            : res.status >= 500
+              ? 'Something went wrong on our side. Please try again.'
+              : 'The request could not be completed.';
       throw new ApiError(
         res.status,
         errObj?.code || 'REQUEST_FAILED',
-        errObj?.message || `Request failed (${res.status})`,
+        errObj?.message || fallbackMessage,
       );
     }
 
     return json as T;
   }
+}
+
+export function getErrorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
+  if (err instanceof ApiError && err.message) return err.message;
+  if (err instanceof Error && err.message && !/^Failed to fetch$/i.test(err.message)) {
+    return err.message;
+  }
+  return fallback;
 }

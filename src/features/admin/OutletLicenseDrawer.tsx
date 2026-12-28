@@ -189,7 +189,7 @@ export function OutletLicenseDrawer({
             payment_mode: isComp ? 'ADMIN_COMP' : paymentMode,
             payment_reference: isComp ? undefined : paymentRef.trim() || undefined,
             discount_minor: isComp ? 0 : Math.max(0, Math.round((discountRupees || 0) * 100)),
-            is_comp: isComp,
+            is_complimentary: isComp,
             notes: notes.trim() || undefined,
           }),
         },
@@ -358,7 +358,7 @@ export function OutletLicenseDrawer({
       header: 'Action',
       width: pixel(120),
       renderCell: (t) => (
-        <TransactionActionBadge action={t.action} isVoided={t.is_voided} isComp={t.is_comp} />
+        <TransactionActionBadge action={t.action} isVoided={t.is_voided} isComp={t.is_complimentary} />
       ),
     },
     {
@@ -420,10 +420,10 @@ export function OutletLicenseDrawer({
 
   const attemptColumns: TableColumn<AttemptRow>[] = [
     {
-      key: 'attempted_at',
+      key: 'created_at',
       header: 'Time (IST)',
       width: pixel(160),
-      renderCell: (a) => <Text size="sm">{formatISTDateTime(a.attempted_at)}</Text>,
+      renderCell: (a) => <Text size="sm">{formatISTDateTime(a.created_at)}</Text>,
     },
     {
       key: 'ip_address',
@@ -566,7 +566,7 @@ export function OutletLicenseDrawer({
                             />
                             <Switch
                               label="Complimentary / Internal License (₹0)"
-                              description="Records as ADMIN_COMP without requiring a UTR."
+                              description="Records as complimentary without requiring a payment reference."
                               value={isComp}
                               onChange={setIsComp}
                             />
@@ -777,7 +777,7 @@ export function OutletLicenseDrawer({
             <Banner
               status="warning"
               title="Immutable Audit"
-              description="This marks the receipt VOIDED and appends a VOID reversal row. It never deletes ledger history."
+              description="Voids this receipt and records a reversal entry."
             />
             <TextInput
               label="Void Reason"

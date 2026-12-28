@@ -7,12 +7,15 @@ export type AdminRouteId =
 
 export type HoRouteId =
   | 'ho-overview'
+  | 'ho-reports'
   | 'ho-outlets'
   | 'ho-staff';
 
 export type OwnerRouteId =
   | 'owner-overview'
   | 'owner-reports'
+  | 'owner-inventory'
+  | 'owner-procurement'
   | 'owner-license'
   | 'owner-devices'
   | 'owner-menu'
@@ -49,6 +52,8 @@ export function routeTitle(route: WebRouteId): string {
       return 'Security & Audit Log';
     case 'ho-overview':
       return 'Head Office Overview';
+    case 'ho-reports':
+      return 'Brand Analytics';
     case 'ho-outlets':
       return 'All Outlets';
     case 'ho-staff':
@@ -57,6 +62,10 @@ export function routeTitle(route: WebRouteId): string {
       return 'Outlet Overview';
     case 'owner-reports':
       return 'Reports & Analytics';
+    case 'owner-inventory':
+      return 'Inventory & Recipes';
+    case 'owner-procurement':
+      return 'Suppliers & Purchases';
     case 'owner-license':
       return 'Subscription & Billing';
     case 'owner-devices':
@@ -95,10 +104,13 @@ export function readInitialHashRoute(role: string): WebRouteId {
   ];
   const ownerRoutes: WebRouteId[] = [
     'ho-overview',
+    'ho-reports',
     'ho-outlets',
     'ho-staff',
     'owner-overview',
     'owner-reports',
+    'owner-inventory',
+    'owner-procurement',
     'owner-license',
     'owner-devices',
     'owner-menu',

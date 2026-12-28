@@ -12,7 +12,6 @@ import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Section } from '@astryxdesign/core/Section';
 import { Selector } from '@astryxdesign/core/Selector';
-import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useToast } from '@astryxdesign/core/Toast';
@@ -20,17 +19,13 @@ import {
   CheckCircle2,
   Circle,
   Lock,
-  RefreshCw,
   Store,
 } from 'lucide-react';
 import { ReceiptDialog } from '../../components/ReceiptDialog.tsx';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader.tsx';
-import { KpiCard } from '../../components/ui/KpiCard.tsx';
 import {
   ApiError,
-  LicenseBadge,
   OUTLET_TYPE_OPTIONS,
-  formatISTDate,
   type LicenseSummary,
   type LicenseTransactionDto,
   type MasterStationDetailResponse,
@@ -44,8 +39,11 @@ import { routeTitle, type OwnerRouteId } from '../../lib/navigation.ts';
 import { BillingPage } from './BillingPage.tsx';
 import { BillingSettingsPanel } from './BillingSettingsPanel.tsx';
 import { FloorplanPanel } from './FloorplanPanel.tsx';
+import { InventoryPage } from './inventory/InventoryPage.tsx';
+import { ProcurementPage } from './inventory/ProcurementPage.tsx';
 import { MasterStationPage } from './MasterStationPage.tsx';
 import { MenuPanel } from './MenuPanel.tsx';
+import { OutletOverviewPage } from './OutletOverviewPage.tsx';
 import { ReportsPage } from './ReportsPage.tsx';
 import { StaffPanel } from './StaffPanel.tsx';
 
@@ -255,15 +253,9 @@ export function OwnerWorkspace({
                   : 'Complete the required steps below before linking your Master Billing PC.'}
               </Text>
             </VStack>
-            <HStack gap={1.5} vAlign="center">
-              <StatusDot
-                variant={readyForPairing ? 'success' : 'warning'}
-                label={readyForPairing ? 'Ready to Link' : 'Setup Required'}
-              />
-              <Text size="sm" weight="medium">
-                {readyForPairing ? 'Ready to Link' : 'Setup Required'}
-              </Text>
-            </HStack>
+            <Text size="sm" color="secondary">
+              {readyForPairing ? 'Ready to Link' : 'Setup Required'}
+            </Text>
           </HStack>
           <VStack gap={2} width="100%">
             {steps.map((s) => (
@@ -303,23 +295,11 @@ export function OwnerWorkspace({
         header={
           <WorkspaceHeader
             title={`${selectedOutlet.trade_name} — ${routeTitle(route)}`}
-            endContent={
-              <HStack gap={2} vAlign="center">
-                <LicenseBadge status={activeLic.status} />
-                <Button
-                  label="Refresh"
-                  size="sm"
-                  variant="secondary"
-                  icon={<Icon icon={RefreshCw} size="sm" />}
-                  clickAction={() => loadOutlet(selectedOutlet.id)}
-                />
-              </HStack>
-            }
           />
         }
         content={
-          <LayoutContent padding={5}>
-            <VStack gap={5} width="100%">
+          <LayoutContent padding={route === 'owner-overview' ? 6 : 5}>
+            <VStack gap={route === 'owner-overview' ? 6 : 5} width="100%">
             {!selectedOutlet.setup_completed_at && (
               <Banner
                 status="info"
@@ -337,45 +317,29 @@ export function OwnerWorkspace({
             )}
 
             {route === 'owner-overview' && (
-              <VStack gap={5} width="100%">
-                <Grid columns={{ minWidth: 200, max: 4, repeat: 'fit' }} gap={4}>
-                  <KpiCard
-                    label="License Status"
-                    valueNode={<LicenseBadge status={activeLic.status} emphasis="hero" />}
-                    caption={activeLic.plan_name || 'No active plan'}
-                  />
-                  <KpiCard
-                    label="Valid Until (IST)"
-                    value={formatISTDate(activeLic.valid_until)}
-                    caption={activeLic.allows_pos_access ? `${activeLic.days_remaining}d left` : 'Activation required'}
-                  />
-                  <KpiCard
-                    label="Master Station"
-                    value={station?.station_code || selectedOutlet.master_station_code}
-                    caption={
-                      station?.status === 'ACTIVE'
-                        ? station.hostname || station.display_name
-                        : 'Open Master Station to link'
-                    }
-                  />
-                  <KpiCard
-                    label="Format"
-                    value={OUTLET_TYPE_OPTIONS.find((o) => o.value === selectedOutlet.outlet_type)?.label || selectedOutlet.outlet_type}
-                    caption={`${activeReadiness?.enabled_channels_count ?? 0} channel(s) enabled`}
-                  />
-                </Grid>
-                {!activeLic.allows_pos_access && (
-                  <Banner
-                    status="warning"
-                    title="License Required to Activate POS"
-                    description="Licenses are managed and activated directly by Rasava Admin. Please contact support to activate or renew this outlet."
-                  />
-                )}
-                {(!readyForPairing || station?.status !== 'ACTIVE') && renderReadinessCard()}
-              </VStack>
+              <OutletOverviewPage
+                api={api}
+                outlet={selectedOutlet}
+                license={activeLic}
+                station={station}
+                readiness={activeReadiness}
+                onOpenReports={() => onNavigate('owner-reports')}
+                onOpenMasterStation={() => onNavigate('owner-devices')}
+                onOpenMenu={() => onNavigate('owner-menu')}
+                onOpenBilling={() => onNavigate('owner-license')}
+                onOpenStaff={() => onNavigate('owner-staff')}
+                onOpenFloorplan={() => onNavigate('owner-floorplan')}
+                onStartOutletSetup={() => onStartOutletSetup(selectedOutlet.id)}
+              />
             )}
 
             {route === 'owner-reports' && <ReportsPage api={api} outletId={selectedOutlet.id} />}
+            {route === 'owner-inventory' && (
+              <InventoryPage api={api} outletId={selectedOutlet.id} outlets={outlets} />
+            )}
+            {route === 'owner-procurement' && (
+              <ProcurementPage api={api} outletId={selectedOutlet.id} />
+            )}
             {route === 'owner-license' && (
               <BillingPage
                 outlet={selectedOutlet}

@@ -118,7 +118,7 @@ export function AccountSecurityDialog({
       isOpen={isOpen}
       onClose={() => onOpenChange(false)}
       title="Account Security & Sessions"
-      subtitle="Manage active devices, change your password, or sign out everywhere."
+      subtitle="Manage active devices and password."
       width={520}
       purpose="info"
       errorMessage={err}

@@ -4,7 +4,6 @@ import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Divider } from '@astryxdesign/core/Divider';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { Grid } from '@astryxdesign/core/Grid';
 import { Icon } from '@astryxdesign/core/Icon';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
@@ -26,7 +25,6 @@ import {
   type OutletDto,
 } from '../../lib/index.ts';
 import { TablePagination } from '../../components/ui/TablePagination.tsx';
-import { KpiCard } from '../../components/ui/KpiCard.tsx';
 
 type HistoryRow = LicenseTransactionDto & Record<string, unknown>;
 type HistoryFilter = 'all' | 'paid' | 'comp' | 'voided';
@@ -50,7 +48,7 @@ export function BillingPage({
   const lifetimePaidMinor = useMemo(
     () =>
       history
-        .filter((h) => !h.is_voided && !h.is_comp)
+        .filter((h) => !h.is_voided && !h.is_complimentary)
         .reduce((sum, h) => sum + (h.total_amount_minor || 0), 0),
     [history],
   );
@@ -72,8 +70,8 @@ export function BillingPage({
   const filteredHistory = useMemo(() => {
     const q = search.trim().toLowerCase();
     return history.filter((h) => {
-      if (filter === 'paid' && (h.is_voided || h.is_comp)) return false;
-      if (filter === 'comp' && (!h.is_comp || h.is_voided)) return false;
+      if (filter === 'paid' && (h.is_voided || h.is_complimentary)) return false;
+      if (filter === 'comp' && (!h.is_complimentary || h.is_voided)) return false;
       if (filter === 'voided' && !h.is_voided) return false;
       if (!q) return true;
       return (
@@ -148,7 +146,7 @@ export function BillingPage({
       width: pixel(120),
       renderCell: (h) => (
         <Text size="sm" weight="semibold" hasTabularNumbers>
-          {h.is_comp ? '₹0' : formatINR(h.total_amount_minor)}
+          {h.is_complimentary ? '₹0' : formatINR(h.total_amount_minor)}
         </Text>
       ),
     },
@@ -157,7 +155,7 @@ export function BillingPage({
       header: 'Status',
       width: pixel(135),
       renderCell: (h) => (
-        <TransactionActionBadge action={h.action} isVoided={h.is_voided} isComp={h.is_comp} />
+        <TransactionActionBadge action={h.action} isVoided={h.is_voided} isComp={h.is_complimentary} />
       ),
     },
     {
@@ -272,16 +270,12 @@ export function BillingPage({
             <MetadataListItem label="Address">
               {outlet.address_line1}, {outlet.city}, {outlet.state_name} - {outlet.pincode}
             </MetadataListItem>
+            <MetadataListItem label="Total Billed (Lifetime)">
+              <Text size="sm" hasTabularNumbers>{formatINR(lifetimePaidMinor)} ({receiptsCount} receipt{receiptsCount === 1 ? '' : 's'})</Text>
+            </MetadataListItem>
           </MetadataList>
         </VStack>
       </Card>
-
-      {/* Summary KPIs */}
-      <Grid columns={{ minWidth: 200, max: 3, repeat: 'fit' }} gap={4}>
-        <KpiCard label="Total Billed (Lifetime)" value={formatINR(lifetimePaidMinor)} />
-        <KpiCard label="Valid Receipts Issued" value={String(receiptsCount)} />
-        <KpiCard label="Next Renewal Date" value={formatISTDate(license.valid_until)} />
-      </Grid>
 
       {/* Billing History & Receipts */}
       <VStack gap={3}>

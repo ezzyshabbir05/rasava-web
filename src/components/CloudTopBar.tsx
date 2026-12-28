@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Icon } from '@astryxdesign/core/Icon';
 import { HStack } from '@astryxdesign/core/Layout';
 import { NavIcon } from '@astryxdesign/core/NavIcon';
@@ -11,7 +10,6 @@ import { ThemeToggleButton } from '../lib/theme.tsx';
 export function CloudTopBar({
   subtitle,
   contextLabel,
-  contextVariant = 'neutral',
   endContent,
 }: {
   subtitle?: string;
@@ -32,13 +30,11 @@ export function CloudTopBar({
           </Heading>
         </HStack>
 
-        <HStack gap={2} vAlign="center">
+        <HStack gap={3} vAlign="center">
           {contextLabel && (
-            contextVariant === 'neutral' ? (
-              <Text size="sm" color="secondary">{contextLabel}</Text>
-            ) : (
-              <Badge label={contextLabel} variant={contextVariant} />
-            )
+            <Text size="sm" color="secondary">
+              {contextLabel}
+            </Text>
           )}
           {endContent}
           <ThemeToggleButton size="sm" variant="ghost" />

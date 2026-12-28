@@ -91,7 +91,7 @@ export function MasterStationAdminTab({
           </HStack>
           <Divider />
           <VStack gap={2}>
-            <Text weight="semibold" size="sm">Approve Billing PC (RFC 8628)</Text>
+            <Text weight="semibold" size="sm">Approve Billing Terminal</Text>
             <HStack gap={2} vAlign="end" wrap="wrap">
               <TextInput
                 label="6-Char Link Code"

@@ -371,7 +371,7 @@ export function MasterStationPage({
         )}
       </VStack>
 
-      {/* Link / Approve Billing PC Modal (RFC 8628) */}
+      {/* Approve Billing Terminal Modal */}
       <FormDialog
         isOpen={linkDialogOpen}
         onClose={closeLinkDialog}

@@ -54,7 +54,7 @@ export function ReceiptDialog({ receipt, onClose }: ReceiptDialogProps) {
                     <Text size="sm" color="secondary">Outlet GSTIN: {receipt.gstin}</Text>
                   )}
                 </VStack>
-                <ReceiptStatusBadge isVoided={receipt.is_voided} isComp={receipt.is_comp} />
+                <ReceiptStatusBadge isVoided={receipt.is_voided} isComp={receipt.is_complimentary} />
               </HStack>
               <Divider />
               <MetadataList columns="multi">

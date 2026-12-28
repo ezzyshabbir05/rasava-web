@@ -15,9 +15,10 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { paginateData, pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table';
 import { Heading, Text } from '@astryxdesign/core/Text';
-import { BarChart3, Download, RefreshCw } from 'lucide-react';
+import { BarChart3, Download } from 'lucide-react';
 import { KpiCard } from '../../components/ui/KpiCard.tsx';
 import { TablePagination } from '../../components/ui/TablePagination.tsx';
+import { ComplianceReportsTab } from './ComplianceReportsTabs.tsx';
 import {
   formatINR,
   formatISTDateTime,
@@ -33,7 +34,7 @@ import {
 } from '../../lib/index.ts';
 
 type RangePreset = 'today' | '7d' | 'month';
-type ReportTab = 'overview' | 'items' | 'taxes' | 'tenders' | 'shifts' | 'zreports';
+type ReportTab = 'overview' | 'items' | 'taxes' | 'tenders' | 'shifts' | 'zreports' | 'gstr1' | 'leakage' | 'peak' | 'cogs' | 'exports';
 
 function istDateOffset(daysAgo: number): string {
   const istMs = Date.now() + 330 * 60 * 1000 - daysAgo * 86_400_000;
@@ -135,7 +136,7 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
         </HStack>
       ),
     },
-    { key: 'qty_thousandths', header: 'Qty Sold', width: pixel(95), align: 'end', renderCell: (r) => <Text hasTabularNumbers>{(r.qty_thousandths / 1000).toFixed(r.qty_thousandths % 1000 === 0 ? 0 : 2)}</Text> },
+    { key: 'quantity_thousandths', header: 'Qty Sold', width: pixel(95), align: 'end', renderCell: (r) => <Text hasTabularNumbers>{(r.quantity_thousandths / 1000).toFixed(r.quantity_thousandths % 1000 === 0 ? 0 : 2)}</Text> },
     { key: 'gross_minor', header: 'Sales', width: pixel(120), align: 'end', renderCell: (r) => <Text weight="semibold" hasTabularNumbers>{formatINR(r.gross_minor)}</Text> },
     { key: 'void_count', header: 'Voids', width: pixel(75), align: 'end', renderCell: (r) => <Text color={r.void_count > 0 ? 'secondary' : undefined} hasTabularNumbers>{r.void_count}</Text> },
   ];
@@ -159,12 +160,15 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
       key: 'payment_type',
       header: 'Type',
       width: pixel(110),
-      renderCell: (r) => (
-        <HStack gap={1.5} vAlign="center">
-          <StatusDot variant={r.payment_type === 'REFUND' ? 'error' : 'success'} label={r.payment_type} />
-          <Text size="sm">{r.payment_type}</Text>
-        </HStack>
-      ),
+      renderCell: (r) =>
+        r.payment_type === 'REFUND' ? (
+          <HStack gap={1.5} vAlign="center">
+            <StatusDot variant="error" label="Refund" />
+            <Text size="sm">Refund</Text>
+          </HStack>
+        ) : (
+          <Text size="sm" color="secondary">Payment</Text>
+        ),
     },
     { key: 'tx_count', header: 'Transactions', width: pixel(110), align: 'end', renderCell: (r) => <Text hasTabularNumbers>{r.tx_count}</Text> },
     { key: 'amount_minor', header: 'Amount', width: pixel(135), align: 'end', renderCell: (r) => <Text weight="semibold" hasTabularNumbers>{formatINR(r.amount_minor)}</Text> },
@@ -178,12 +182,15 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
       key: 'status',
       header: 'Status',
       width: pixel(95),
-      renderCell: (r) => (
-        <HStack gap={1.5} vAlign="center">
-          <StatusDot variant={r.status === 'OPEN' ? 'accent' : 'neutral'} label={r.status} />
-          <Text size="sm">{r.status}</Text>
-        </HStack>
-      ),
+      renderCell: (r) =>
+        r.status === 'OPEN' ? (
+          <HStack gap={1.5} vAlign="center">
+            <StatusDot variant="accent" label="Open" />
+            <Text size="sm">Open</Text>
+          </HStack>
+        ) : (
+          <Text size="sm" color="secondary">Closed</Text>
+        ),
     },
     { key: 'opening_cash_minor', header: 'Float', width: pixel(105), align: 'end', renderCell: (r) => <Text hasTabularNumbers>{formatINR(r.opening_cash_minor)}</Text> },
     { key: 'expected_cash_minor', header: 'Expected', width: pixel(110), align: 'end', renderCell: (r) => <Text hasTabularNumbers>{r.expected_cash_minor != null ? formatINR(r.expected_cash_minor) : '—'}</Text> },
@@ -195,10 +202,10 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
       align: 'end',
       renderCell: (r) => {
         if (r.variance_minor == null) return <Text color="secondary">—</Text>;
-        const dot = r.variance_minor === 0 ? 'success' : r.variance_minor < 0 ? 'error' : 'warning';
+        if (r.variance_minor === 0) return <Text hasTabularNumbers size="sm" color="secondary">{formatINR(0)}</Text>;
         return (
           <HStack gap={1.5} vAlign="center" justify="end">
-            <StatusDot variant={dot} label={r.variance_minor === 0 ? 'Balanced' : 'Variance'} />
+            <StatusDot variant={r.variance_minor < 0 ? 'error' : 'warning'} label="Variance" />
             <Text hasTabularNumbers size="sm">{formatINR(r.variance_minor)}</Text>
           </HStack>
         );
@@ -217,12 +224,15 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
       header: 'Variance',
       width: pixel(115),
       align: 'end',
-      renderCell: (r) => (
-        <HStack gap={1.5} vAlign="center" justify="end">
-          <StatusDot variant={r.variance_minor === 0 ? 'success' : 'error'} label={r.variance_minor === 0 ? 'Balanced' : 'Variance'} />
-          <Text hasTabularNumbers size="sm">{formatINR(r.variance_minor)}</Text>
-        </HStack>
-      ),
+      renderCell: (r) =>
+        r.variance_minor === 0 ? (
+          <Text hasTabularNumbers size="sm" color="secondary">{formatINR(0)}</Text>
+        ) : (
+          <HStack gap={1.5} vAlign="center" justify="end">
+            <StatusDot variant="error" label="Variance" />
+            <Text hasTabularNumbers size="sm">{formatINR(r.variance_minor)}</Text>
+          </HStack>
+        ),
     },
     { key: 'closed_by_name', header: 'Closed By', width: proportional(1, { minWidth: 110 }), renderCell: (r) => <Text size="sm">{r.closed_by_name || '—'}</Text> },
   ];
@@ -235,7 +245,7 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
       exportCsv(
         `item-mix-${from}-${to}.csv`,
         ['Item', 'Category', 'Dietary', 'Qty', 'Gross Sales (INR)', 'Voids'],
-        items.map((i) => [i.item_name, i.category_name, i.dietary_type, i.qty_thousandths / 1000, (i.gross_minor / 100).toFixed(2), i.void_count]),
+        items.map((i) => [i.item_name, i.category_name, i.dietary_type, i.quantity_thousandths / 1000, (i.gross_minor / 100).toFixed(2), i.void_count]),
       );
     } else if (summary) {
       exportCsv(
@@ -267,14 +277,6 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
             icon={<Icon icon={Download} size="sm" />}
             isDisabled={!summary || (tab === 'items' ? items.length === 0 : summary.daily.length === 0)}
             onClick={handleExport}
-          />
-          <Button
-            label="Refresh"
-            size="sm"
-            variant="ghost"
-            icon={<Icon icon={RefreshCw} size="sm" />}
-            isLoading={loading}
-            clickAction={load}
           />
         </HStack>
       </HStack>
@@ -315,6 +317,11 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
             <Tab label="Payments" value="tenders" />
             <Tab label={`Cash Shifts (${shifts.length})`} value="shifts" />
             <Tab label={`Z-Reports (${zReports.length})`} value="zreports" />
+            <Tab label="GSTR-1" value="gstr1" />
+            <Tab label="Void & Loss" value="leakage" />
+            <Tab label="Peak Hours" value="peak" />
+            <Tab label="Food Cost & COGS" value="cogs" />
+            <Tab label="Tally / Zoho" value="exports" />
           </TabList>
 
           {tab === 'overview' && (
@@ -325,7 +332,7 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
                   {summary.daily.length === 0 ? (
                     <EmptyState
                       title="No synced sales yet"
-                      description="Bills closed on your Master Station appear here automatically after sync."
+                      description="Settled bills will appear here once synced."
                       icon={<Icon icon={BarChart3} size="lg" />}
                     />
                   ) : (
@@ -364,7 +371,7 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
 
           {tab === 'items' && (
             items.length === 0 ? (
-              <EmptyState title="No item sales in this range" description="Try expanding the date range or wait for Master Station sync." />
+              <EmptyState title="No item sales in this range" description="Adjust the date range to see results." />
             ) : (
               <Section variant="section" padding={0}>
                 <Table<ItemMixRow> data={pagedItems} columns={itemCols} idKey="item_name" hasHover />
@@ -387,7 +394,7 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
               </Grid>
               <Section variant="section" padding={0}>
                 {taxes.slabs.length === 0 ? (
-                  <EmptyState title="No tax breakdown rows" description="GST slabs appear automatically once taxable bills sync." />
+                  <EmptyState title="No tax records" description="Tax breakdowns appear once bills are synced." />
                 ) : (
                   <Table<TaxSlabRow> data={taxes.slabs} columns={taxCols} idKey="label" hasHover />
                 )}
@@ -397,7 +404,7 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
 
           {tab === 'tenders' && (
             tenders.length === 0 ? (
-              <EmptyState title="No payments in this range" description="Settled payment tenders and refunds appear here." />
+              <EmptyState title="No payments in this range" description="Settled payments and refunds appear here." />
             ) : (
               <Section variant="section" padding={0}>
                 <Table<TenderBreakdownRow> data={tenders} columns={tenderCols} idKey="tender_type" hasHover />
@@ -407,7 +414,7 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
 
           {tab === 'shifts' && (
             shifts.length === 0 ? (
-              <EmptyState title="No cash shifts recorded" description="Opened and closed shifts synced from the Master Station appear here." />
+              <EmptyState title="No cash shifts recorded" description="Shifts from your terminal appear here." />
             ) : (
               <Section variant="section" padding={0}>
                 <Table<CashShiftReportRow> data={shifts} columns={shiftCols} idKey="id" hasHover />
@@ -417,12 +424,22 @@ export function ReportsPage({ api, outletId }: { api: RasavaApiClient; outletId:
 
           {tab === 'zreports' && (
             zReports.length === 0 ? (
-              <EmptyState title="No Day-End Z-Reports yet" description="Run Day-End on the Master Station to archive daily Z-Reports here." />
+              <EmptyState title="No day-end reports yet" description="Close day-end on your terminal to view reports here." />
             ) : (
               <Section variant="section" padding={0}>
                 <Table<ZReportRow> data={zReports} columns={zCols} idKey="id" hasHover />
               </Section>
             )
+          )}
+
+          {(tab === 'gstr1' || tab === 'leakage' || tab === 'peak' || tab === 'cogs' || tab === 'exports') && (
+            <ComplianceReportsTab
+              api={api}
+              outletId={outletId}
+              from={from}
+              to={to}
+              mode={tab}
+            />
           )}
         </>
       ) : null}

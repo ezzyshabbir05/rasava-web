@@ -141,7 +141,7 @@ export interface OutletDto {
   phone: string;
   email: string | null;
   timezone: string;
-  financial_year_start: number;
+  fiscal_year_start_month: number;
   day_cutoff_hour: number;
   is_active: boolean;
   master_station_code: string;
@@ -174,7 +174,7 @@ export interface OutletChannelConfigDto {
 export interface OutletPaymentMethodConfigDto {
   code: string;
   name: string;
-  is_credit: boolean;
+  is_credit_account: boolean;
   requires_reference: boolean;
   requires_customer: boolean;
   is_enabled: boolean;
@@ -249,7 +249,7 @@ export interface LicenseTransactionDto {
   discount_minor: number;
   gst_amount_minor: number;
   total_amount_minor: number;
-  is_comp: boolean;
+  is_complimentary: boolean;
   payment_mode: string | null;
   payment_reference: string | null;
   receipt_number: string | null;
@@ -281,7 +281,7 @@ export interface ReceiptDto {
   discount_minor: number;
   gst_amount_minor: number;
   total_amount_minor: number;
-  is_comp: boolean;
+  is_complimentary: boolean;
   is_voided: boolean;
   void_reason: string | null;
   payment_mode: string | null;
@@ -298,7 +298,7 @@ export interface PairingAttemptDto {
   ip_address: string;
   code_prefix: string | null;
   outcome: string;
-  attempted_at: string;
+  created_at: string;
 }
 
 export interface AdminOverviewResponse {
@@ -380,7 +380,7 @@ export interface AuditLogDto {
   action: string;
   entity_type: string;
   entity_id: string | null;
-  metadata_json: Record<string, unknown>;
+  metadata: Record<string, unknown>;
   ip_address: string | null;
   created_at: string;
 }
@@ -407,16 +407,23 @@ export interface OutletSettingsDto {
   outlet_id: string;
   gst_registration_type: string;
   tax_pricing_mode: string;
-  round_off_mode: string;
+  rounding_mode: string;
   discount_base: string;
   invoice_number_template: string;
   kot_prefix: string;
   kot_daily_reset: boolean;
-  kds_warning_min: number;
-  kds_overdue_min: number;
-  require_manager_approval_for_cancel: boolean;
-  require_manager_approval_for_reprint: boolean;
-  require_manager_approval_for_discount_bps: number;
+  kds_warning_minutes: number;
+  kds_overdue_minutes: number;
+  require_approval_for_cancel: boolean;
+  require_approval_for_reprint: boolean;
+  max_self_discount_bps: number;
+  upi_vpa: string | null;
+  upi_payee_name: string | null;
+  receipt_header: string;
+  receipt_footer: string;
+  print_upi_qr: boolean;
+  auto_print_kot: boolean;
+  auto_print_bill: boolean;
   version: number;
 }
 
@@ -441,40 +448,35 @@ export interface MenuScheduleDto {
 export interface MenuCategoryDto {
   id: string;
   outlet_id: string;
-  parent_id: string | null;
   name: string;
   description: string;
   image_url: string | null;
-  schedule_json: MenuScheduleDto | null;
+  availability_schedule: MenuScheduleDto | null;
   display_order: number;
   is_active: boolean;
   version: number;
 }
 
-export interface VariationGroupDto {
+export interface KitchenStationDto {
   id: string;
   outlet_id: string;
+  code: string;
   name: string;
   display_order: number;
   is_active: boolean;
   version: number;
-}
-
-export interface VariationGroupOptionDto {
-  id: string;
-  group_id: string;
-  name: string;
-  display_order: number;
 }
 
 export interface AddonGroupDto {
   id: string;
   outlet_id: string;
+  menu_item_id: string;
+  menu_item_variation_id: string | null;
   name: string;
   min_select: number;
   max_select: number;
   allow_multiple_per_option: boolean;
-  max_qty_per_option: number;
+  max_quantity_per_option: number;
   display_order: number;
   is_active: boolean;
   version: number;
@@ -483,7 +485,7 @@ export interface AddonGroupDto {
 export interface AddonItemDto {
   id: string;
   outlet_id: string;
-  group_id: string;
+  addon_group_id: string;
   name: string;
   dietary_type: 'VEG' | 'NON_VEG' | 'EGG';
   price_minor: number;
@@ -509,19 +511,20 @@ export interface MenuItemDto extends Record<string, unknown> {
   dietary_type: 'VEG' | 'NON_VEG' | 'EGG';
   tags: string[];
   order_types: string[];
-  prep_time_min: number | null;
+  prep_time_minutes: number | null;
   allow_decimals: boolean;
   unit_label: string;
   base_price_minor: number;
-  container_charge_minor: number;
-  container_charge_mode: 'PER_ITEM' | 'FLAT';
+  packing_charge_minor: number;
+  packing_charge_mode: 'PER_ITEM' | 'FLAT';
   tax_group_id: string | null;
-  tax_inclusive_override: boolean | null;
+  is_tax_inclusive: boolean | null;
   hsn_sac_code: string | null;
   kitchen_station: string;
-  schedule_json: MenuScheduleDto | null;
+  availability_schedule: MenuScheduleDto | null;
   external_code: string | null;
   has_variations: boolean;
+  has_variation_addons: boolean;
   is_favorite: boolean;
   is_discountable: boolean;
   is_open_price: boolean;
@@ -535,13 +538,12 @@ export interface MenuItemDto extends Record<string, unknown> {
 export interface ItemVariationDto {
   id: string;
   outlet_id: string;
-  item_id: string;
-  variation_group_id: string | null;
+  menu_item_id: string;
   name: string;
   short_code: string | null;
   sku: string | null;
   price_minor: number;
-  container_charge_minor: number;
+  packing_charge_minor: number | null;
   tax_group_id: string | null;
   kitchen_station: string | null;
   is_default: boolean;
@@ -552,21 +554,9 @@ export interface ItemVariationDto {
   version: number;
 }
 
-export interface ItemAddonGroupLinkDto {
-  item_id: string;
-  addon_group_id: string;
-  display_order: number;
-}
-
-export interface VariationAddonGroupLinkDto {
-  variation_id: string;
-  addon_group_id: string;
-  display_order: number;
-}
-
 export interface ComboGroupDto {
   id: string;
-  combo_item_id: string;
+  combo_menu_item_id: string;
   name: string;
   min_select: number;
   max_select: number;
@@ -576,8 +566,8 @@ export interface ComboGroupDto {
 export interface ComboGroupItemDto {
   id: string;
   combo_group_id: string;
-  item_id: string;
-  variation_id: string | null;
+  menu_item_id: string;
+  menu_item_variation_id: string | null;
   price_delta_minor: number;
   is_default: boolean;
   display_order: number;
@@ -586,8 +576,8 @@ export interface ComboGroupItemDto {
 export interface ItemPriceOverrideDto {
   id: string;
   outlet_id: string;
-  item_id: string;
-  variation_id: string | null;
+  menu_item_id: string;
+  menu_item_variation_id: string | null;
   section_id: string | null;
   channel_code: string | null;
   price_minor: number;
@@ -595,16 +585,12 @@ export interface ItemPriceOverrideDto {
 
 export interface CatalogBundleDto {
   categories: MenuCategoryDto[];
-  variation_groups: VariationGroupDto[];
-  variation_group_options: VariationGroupOptionDto[];
   addon_groups: AddonGroupDto[];
   addon_items: AddonItemDto[];
   items: MenuItemDto[];
-  item_variations: ItemVariationDto[];
-  item_addon_groups: ItemAddonGroupLinkDto[];
-  item_variation_addon_groups: VariationAddonGroupLinkDto[];
-  combo_groups: ComboGroupDto[];
-  combo_group_items: ComboGroupItemDto[];
+  menu_item_variations: ItemVariationDto[];
+  menu_item_combo_groups: ComboGroupDto[];
+  menu_item_combo_options: ComboGroupItemDto[];
   price_overrides: ItemPriceOverrideDto[];
 }
 
@@ -660,14 +646,44 @@ export interface DiningTableDto extends Record<string, unknown> {
   outlet_id: string;
   section_id: string;
   table_code: string;
-  capacity: number;
+  seat_capacity: number;
   display_order: number;
   is_active: boolean;
   version: number;
 }
 
+export interface FloorplanSummaryDto {
+  total_sections: number;
+  active_sections: number;
+  total_tables: number;
+  active_tables: number;
+  total_seats: number;
+  active_seats: number;
+  service_charge_sections: number;
+  tables_with_active_orders: number;
+}
+
+export interface FloorSectionStatsDto {
+  table_count: number;
+  active_table_count: number;
+  total_seats: number;
+  active_seats: number;
+  price_override_count: number;
+  active_order_count: number;
+}
+
 export interface TablesBundleDto {
   sections: FloorSectionDto[];
+  tables: DiningTableDto[];
+  summary?: FloorplanSummaryDto;
+  section_stats?: Record<string, FloorSectionStatsDto>;
+  table_active_orders?: Record<string, number>;
+}
+
+export interface BulkCreateTablesResponse {
+  created: number;
+  skipped: number;
+  skipped_codes: string[];
   tables: DiningTableDto[];
 }
 
@@ -704,7 +720,7 @@ export interface ItemMixRow extends Record<string, unknown> {
   item_name: string;
   category_name: string;
   dietary_type: string;
-  qty_thousandths: number;
+  quantity_thousandths: number;
   gross_minor: number;
   void_count: number;
 }
@@ -760,7 +776,7 @@ export interface ZReportRow extends Record<string, unknown> {
   expected_cash_minor: number;
   counted_cash_minor: number;
   variance_minor: number;
-  tender_breakdown_json: Record<string, number>;
+  tender_breakdown: Record<string, number>;
   closed_by_name: string;
   created_at: string;
 }

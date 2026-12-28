@@ -111,7 +111,7 @@ export function AddOutletDialog({
       isOpen={isOpen}
       onClose={onClose}
       title="Add New Outlet"
-      subtitle="Every outlet manages its own independent menu."
+      subtitle="Create a new outlet location."
       width={560}
       submitLabel="Create & Configure"
       isSubmitting={busy}

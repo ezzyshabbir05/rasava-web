@@ -5,24 +5,7 @@ import { Text } from '@astryxdesign/core/Text';
 import type { LicenseStatus, StationStatus } from './types.ts';
 import { licenseStatusLabel } from './format.ts';
 
-type DotVariant = 'success' | 'warning' | 'error' | 'accent' | 'neutral';
 type BadgeVariant = 'neutral' | 'info' | 'success' | 'warning' | 'error';
-
-function licenseDotVariant(status: LicenseStatus): DotVariant {
-  switch (status) {
-    case 'ACTIVE':
-      return 'success';
-    case 'PENDING_ACTIVATION':
-      return 'accent';
-    case 'GRACE_PERIOD':
-      return 'warning';
-    case 'EXPIRED':
-    case 'SUSPENDED':
-      return 'error';
-    case 'CANCELLED':
-      return 'neutral';
-  }
-}
 
 function licenseBadgeVariant(status: LicenseStatus): BadgeVariant {
   switch (status) {
@@ -40,6 +23,11 @@ function licenseBadgeVariant(status: LicenseStatus): BadgeVariant {
   }
 }
 
+/**
+ * Displays license status with restraint:
+ * - Normal `ACTIVE` rows render as plain text (no dot, no pill).
+ * - Only states that require action (`PENDING_ACTIVATION`, `GRACE_PERIOD`, `EXPIRED`, `SUSPENDED`) get emphasis.
+ */
 export function LicenseBadge({
   status,
   emphasis = 'row',
@@ -48,14 +36,32 @@ export function LicenseBadge({
   emphasis?: 'row' | 'hero';
 }) {
   const label = licenseStatusLabel(status);
-  if (emphasis === 'hero' || status === 'PENDING_ACTIVATION' || status === 'EXPIRED' || status === 'SUSPENDED') {
+  if (emphasis === 'hero') {
     return <Badge label={label} variant={licenseBadgeVariant(status)} />;
   }
+  if (status === 'EXPIRED' || status === 'SUSPENDED') {
+    return <Badge label={label} variant="error" />;
+  }
+  if (status === 'GRACE_PERIOD') {
+    return (
+      <HStack gap={1.5} vAlign="center">
+        <StatusDot variant="warning" label={label} />
+        <Text size="sm">{label}</Text>
+      </HStack>
+    );
+  }
+  if (status === 'PENDING_ACTIVATION') {
+    return (
+      <HStack gap={1.5} vAlign="center">
+        <StatusDot variant="accent" label={label} />
+        <Text size="sm">{label}</Text>
+      </HStack>
+    );
+  }
   return (
-    <HStack gap={1.5} vAlign="center">
-      <StatusDot variant={licenseDotVariant(status)} label={label} />
-      <Text size="sm">{label}</Text>
-    </HStack>
+    <Text size="sm" color={status === 'CANCELLED' ? 'secondary' : undefined}>
+      {label}
+    </Text>
   );
 }
 
@@ -68,45 +74,47 @@ export function StationStatusBadge({
 }) {
   const norm = status.toUpperCase();
   const label = norm === 'ACTIVE' ? 'Live' : norm === 'UNPAIRED' ? 'Unpaired' : 'Revoked';
-  const dotVariant: DotVariant = norm === 'ACTIVE' ? 'success' : norm === 'UNPAIRED' ? 'neutral' : 'error';
   const badgeVariant: BadgeVariant = norm === 'ACTIVE' ? 'success' : norm === 'UNPAIRED' ? 'neutral' : 'error';
 
   if (emphasis === 'hero') {
     return <Badge label={label} variant={badgeVariant} />;
   }
+  if (norm === 'REVOKED') {
+    return <Badge label={label} variant="error" />;
+  }
   return (
-    <HStack gap={1.5} vAlign="center">
-      <StatusDot variant={dotVariant} label={label} />
-      <Text size="sm">{label}</Text>
-    </HStack>
+    <Text size="sm" color={norm === 'UNPAIRED' ? 'secondary' : undefined}>
+      {label}
+    </Text>
   );
 }
 
 export function StationEventBadge({ eventType }: { eventType: string }) {
   const norm = eventType.toUpperCase();
-  const variant: DotVariant =
-    norm === 'LINKED'
-      ? 'success'
-      : norm === 'REPLACED'
-        ? 'warning'
-        : norm === 'REVOKED'
-          ? 'error'
-          : norm === 'RENAMED'
-            ? 'accent'
-            : 'neutral';
   const label = norm.charAt(0) + norm.slice(1).toLowerCase().replaceAll('_', ' ');
-  return (
-    <HStack gap={1.5} vAlign="center">
-      <StatusDot variant={variant} label={label} />
-      <Text size="sm">{label}</Text>
-    </HStack>
-  );
+  if (norm === 'REVOKED') {
+    return (
+      <HStack gap={1.5} vAlign="center">
+        <StatusDot variant="error" label={label} />
+        <Text size="sm">{label}</Text>
+      </HStack>
+    );
+  }
+  if (norm === 'REPLACED') {
+    return (
+      <HStack gap={1.5} vAlign="center">
+        <StatusDot variant="warning" label={label} />
+        <Text size="sm">{label}</Text>
+      </HStack>
+    );
+  }
+  return <Text size="sm">{label}</Text>;
 }
 
 export function ReceiptStatusBadge({ isVoided, isComp }: { isVoided: boolean; isComp: boolean }) {
   if (isVoided) return <Badge label="VOIDED" variant="error" />;
   if (isComp) return <Badge label="COMP" variant="info" />;
-  return <Badge label="PAID" variant="success" />;
+  return <Text size="sm">Paid</Text>;
 }
 
 export function TransactionActionBadge({
@@ -121,34 +129,31 @@ export function TransactionActionBadge({
   const norm = action.toUpperCase();
   if (isVoided) return <Badge label={`${norm} (VOID)`} variant="error" />;
   if (isComp) return <Badge label="COMP" variant="info" />;
-  const dotVariant: DotVariant =
-    norm === 'ACTIVATE' || norm === 'RENEW' || norm === 'REACTIVATE'
-      ? 'success'
-      : norm === 'EXTEND_DAYS'
-        ? 'accent'
-        : norm === 'SUSPEND'
-          ? 'error'
-          : 'neutral';
-  return (
-    <HStack gap={1.5} vAlign="center">
-      <StatusDot variant={dotVariant} label={norm} />
-      <Text size="sm">{norm.replaceAll('_', ' ')}</Text>
-    </HStack>
-  );
+  if (norm === 'SUSPEND') {
+    return (
+      <HStack gap={1.5} vAlign="center">
+        <StatusDot variant="error" label={norm} />
+        <Text size="sm">{norm.replaceAll('_', ' ')}</Text>
+      </HStack>
+    );
+  }
+  return <Text size="sm">{norm.replaceAll('_', ' ')}</Text>;
 }
 
 export function PairingOutcomeBadge({ outcome }: { outcome: string }) {
   const norm = outcome.toUpperCase();
-  const dotVariant: DotVariant =
-    norm === 'SUCCESS'
-      ? 'success'
-      : norm.includes('RATE_LIMITED') || norm === 'EXPIRED' || norm === 'BAD_FORMAT' || norm.includes('INVALID')
-        ? 'warning'
-        : 'error';
+  const label = norm.replaceAll('_', ' ');
+  if (norm === 'SUCCESS') {
+    return <Text size="sm">{label}</Text>;
+  }
+  const dotVariant =
+    norm.includes('RATE_LIMITED') || norm === 'EXPIRED' || norm === 'BAD_FORMAT' || norm.includes('INVALID')
+      ? 'warning'
+      : 'error';
   return (
     <HStack gap={1.5} vAlign="center">
-      <StatusDot variant={dotVariant} label={norm} />
-      <Text size="sm">{norm.replaceAll('_', ' ')}</Text>
+      <StatusDot variant={dotVariant} label={label} />
+      <Text size="sm">{label}</Text>
     </HStack>
   );
 }

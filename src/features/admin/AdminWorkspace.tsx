@@ -21,10 +21,9 @@ import { paginateData, pixel, proportional, Table, type TableColumn } from '@ast
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useToast } from '@astryxdesign/core/Toast';
-import { Building2, Layers, Plus, RefreshCw, ScrollText, Search, ShieldCheck, Store } from 'lucide-react';
+import { Building2, Layers, Plus, ScrollText, Search, ShieldCheck, Store } from 'lucide-react';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader.tsx';
 import { FormDialog } from '../../components/ui/FormDialog.tsx';
-import { KpiCard } from '../../components/ui/KpiCard.tsx';
 import { TablePagination } from '../../components/ui/TablePagination.tsx';
 import {
   ApiError,
@@ -192,7 +191,7 @@ export function AdminWorkspace({
           state_name: regState.trim(),
           gstin: regGstin.trim() || undefined,
           plan_code: regPlanCode,
-          is_comp: regIsComp,
+          is_complimentary: regIsComp,
         }),
       });
       setCreatedRestaurant(res);
@@ -223,7 +222,7 @@ export function AdminWorkspace({
           payment_mode: bulkIsComp ? 'ADMIN_COMP' : bulkPayMode,
           payment_reference: bulkIsComp ? undefined : bulkPayRef.trim() || undefined,
           discount_per_outlet_minor: bulkIsComp ? 0 : Math.max(0, Math.round((bulkDiscountRupees || 0) * 100)),
-          is_comp: bulkIsComp,
+          is_complimentary: bulkIsComp,
           notes: bulkNotes.trim() || undefined,
         }),
       });
@@ -439,7 +438,6 @@ export function AdminWorkspace({
                     onClick={() => setBulkOpen(true)}
                   />
                 )}
-                <Button label="Refresh" size="sm" variant="secondary" icon={<Icon icon={RefreshCw} size="sm" />} clickAction={loadAll} />
               </HStack>
             }
           />
@@ -447,14 +445,43 @@ export function AdminWorkspace({
         content={
           <LayoutContent padding={5}>
             {route === 'admin-overview' && overview && (
-              <VStack gap={5}>
-                <Grid columns={{ minWidth: 185, max: 5, repeat: 'fit' }} gap={4}>
-                  <KpiCard label="MRR" value={formatINR(overview.mrr_minor)} caption={`ARR ~${formatINR(overview.arr_minor)}`} />
-                  <KpiCard label="Active Outlets" value={String(overview.active_outlets)} caption={`of ${overview.total_outlets}`} />
-                  <KpiCard label="Tenants" value={String(overview.total_tenants)} caption={`${overview.pending_activation_outlets} pending`} />
-                  <KpiCard label="Expiring ≤7d / Grace" value={String(overview.expiring_in_7_days)} caption={`${overview.expired_outlets} exp · ${overview.suspended_outlets} susp`} />
-                  <KpiCard label="Active Master PCs" value={String(overview.active_master_stations)} caption="Paired & live" />
-                </Grid>
+              <VStack gap={6}>
+                <Section variant="transparent" paddingInline={0} paddingBlock={0} dividers={['bottom']}>
+                  <Grid columns={{ minWidth: 160, max: 4, repeat: 'fit' }} gap={5}>
+                    <VStack gap={1} paddingBlockEnd={4}>
+                      <Text size="sm" color="secondary">MRR</Text>
+                      <Heading level={2}>
+                        <Text display="inline" hasTabularNumbers>{formatINR(overview.mrr_minor)}</Text>
+                      </Heading>
+                      <Text size="xsm" color="secondary">ARR ~{formatINR(overview.arr_minor)}</Text>
+                    </VStack>
+                    <VStack gap={1} paddingBlockEnd={4}>
+                      <Text size="sm" color="secondary">Active Outlets</Text>
+                      <Heading level={2}>
+                        <Text display="inline" hasTabularNumbers>{overview.active_outlets}</Text>
+                      </Heading>
+                      <Text size="xsm" color="secondary">of {overview.total_outlets} across {overview.total_tenants} tenants</Text>
+                    </VStack>
+                    <VStack gap={1} paddingBlockEnd={4}>
+                      <Text size="sm" color="secondary">Needs Attention</Text>
+                      <Heading level={2}>
+                        <Text display="inline" hasTabularNumbers>
+                          {overview.pending_activation_outlets + overview.expiring_in_7_days + overview.expired_outlets + overview.suspended_outlets}
+                        </Text>
+                      </Heading>
+                      <Text size="xsm" color="secondary">
+                        {overview.pending_activation_outlets} pending · {overview.expiring_in_7_days} expiring ≤7d
+                      </Text>
+                    </VStack>
+                    <VStack gap={1} paddingBlockEnd={4}>
+                      <Text size="sm" color="secondary">Active Master PCs</Text>
+                      <Heading level={2}>
+                        <Text display="inline" hasTabularNumbers>{overview.active_master_stations}</Text>
+                      </Heading>
+                      <Text size="xsm" color="secondary">Paired billing counters</Text>
+                    </VStack>
+                  </Grid>
+                </Section>
                 <VStack gap={3}>
                   <HStack justify="between" vAlign="center" width="100%">
                     <VStack gap={0.5}>

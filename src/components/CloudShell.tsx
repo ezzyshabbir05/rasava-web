@@ -1,7 +1,6 @@
 import { type ComponentType, type ReactNode } from 'react';
 import { AppShell } from '@astryxdesign/core/AppShell';
 import { Avatar } from '@astryxdesign/core/Avatar';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import {
@@ -19,7 +18,6 @@ import {
   useSideNavCollapse,
   useSideNavRenderMode,
 } from '@astryxdesign/core/SideNav';
-import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
 import {
   BarChart3,
@@ -30,11 +28,13 @@ import {
   LogOut,
   MonitorSmartphone,
   Moon,
+  Package,
   Plus,
   Receipt,
   ScrollText,
   Settings,
   ShieldCheck,
+  ShoppingCart,
   Store,
   Sun,
   Tag,
@@ -87,14 +87,11 @@ function SidebarFooterUserMenu({
           <Avatar name={user.full_name} size={40} shape="circle" />
           <StackItem size="fill">
             <VStack gap={0.5}>
-              <HStack gap={1.5} vAlign="center">
-                <Text type="body" weight="semibold" maxLines={1}>
-                  {user.full_name}
-                </Text>
-                <Badge label={user.role.replaceAll('_', ' ')} variant="info" />
-              </HStack>
+              <Text type="body" weight="semibold" maxLines={1}>
+                {user.full_name}
+              </Text>
               <Text type="label" color="secondary" maxLines={1}>
-                {user.email}
+                {user.role.replaceAll('_', ' ')} · {user.email}
               </Text>
             </VStack>
           </StackItem>
@@ -258,23 +255,24 @@ export function CloudShell({
 
   const headOfficeNav: NavEntry[] = [
     { id: 'ho-overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'ho-reports', label: 'Brand Analytics', icon: BarChart3 },
     { id: 'ho-outlets', label: 'All Outlets', icon: Store },
     { id: 'ho-staff', label: 'All Staff & Roles', icon: Users },
   ];
 
   const selectedOutlet = outlets.find((o) => o.id === selectedOutletId) ?? outlets[0] ?? null;
-  const stationLive = selectedOutlet?.master_station_status === 'ACTIVE';
   const tablesRecommended = selectedOutlet?.readiness?.tables_recommended ?? true;
 
   const ownerOutletNav: NavEntry[] = [
     { id: 'owner-overview', label: 'Overview', icon: Store },
     { id: 'owner-reports', label: 'Reports & Analytics', icon: BarChart3 },
+    { id: 'owner-inventory', label: 'Inventory & Recipes', icon: Package },
+    { id: 'owner-procurement', label: 'Suppliers & Purchases', icon: ShoppingCart },
     { id: 'owner-license', label: 'Subscription & Billing', icon: ShieldCheck },
     {
       id: 'owner-devices',
       label: 'Master Station',
       icon: MonitorSmartphone,
-      endContent: stationLive ? <StatusDot variant="success" label="Live" /> : undefined,
     },
   ];
 

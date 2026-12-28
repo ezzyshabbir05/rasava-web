@@ -4,6 +4,7 @@ import { LoginPage } from './components/LoginPage.tsx';
 import { LogoLoading } from './components/LogoLoading.tsx';
 import { AccountSecurityDialog } from './components/AccountSecurityDialog.tsx';
 import { CloudShell } from './components/CloudShell.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { AdminWorkspace } from './features/admin/AdminWorkspace.tsx';
 import { AccountSecuritySetupPage } from './features/owner/AccountSecuritySetupPage.tsx';
 import { AddOutletDialog } from './features/owner/AddOutletDialog.tsx';
@@ -320,6 +321,7 @@ export default function App() {
         }}
         canLinkStation={Boolean(selectedOutlet?.readiness?.ready_for_pairing)}
       >
+        <ErrorBoundary scope="section" resetKey={route}>
         {isAdmin ? (
           <AdminWorkspace
             api={api}
@@ -360,6 +362,7 @@ export default function App() {
             setShowLinkModal={setShowLinkModal}
           />
         )}
+        </ErrorBoundary>
       </CloudShell>
 
       {!isAdmin && (
