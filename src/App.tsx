@@ -6,6 +6,7 @@ import { LogoLoading } from './components/LogoLoading.tsx';
 import { PagePlaceholder } from './components/shell/PagePlaceholder.tsx';
 import { ALL_NAV_ENTRIES, RasavaAppShell } from './components/shell/RasavaAppShell.tsx';
 import { FloorplanPage } from './features/owner/FloorplanPage.tsx';
+import { BillingSettingsPage } from './features/owner/BillingSettingsPage.tsx';
 import { MasterStationPage } from './features/owner/MasterStationPage.tsx';
 import { MenuPage } from './features/owner/MenuPage.tsx';
 import { OutletOverviewPage } from './features/owner/OutletOverviewPage.tsx';
@@ -314,6 +315,13 @@ export default function App() {
             <FloorplanPage api={api} outlet={selectedOutlet} />
           ) : route === 'owner-staff' ? (
             <StaffPage api={api} outlet={selectedOutlet} outlets={outlets} />
+          ) : route === 'owner-billing' ? (
+            <BillingSettingsPage
+              api={api}
+              outlet={selectedOutlet}
+              onNavigate={navigate}
+              onSettingsChanged={loadOwnerOutlets}
+            />
           ) : route === 'owner-license' ? (
             <SubscriptionBillingPage api={api} outlet={selectedOutlet} />
           ) : (
