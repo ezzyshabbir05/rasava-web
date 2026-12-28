@@ -7,10 +7,12 @@ import { OneeMascot } from './components/mascot/OneeMascot.tsx';
 import { PagePlaceholder } from './components/shell/PagePlaceholder.tsx';
 import { ALL_NAV_ENTRIES, RasavaAppShell } from './components/shell/RasavaAppShell.tsx';
 import { FloorplanPage } from './features/owner/FloorplanPage.tsx';
+import { BillingSettingsPage } from './features/owner/BillingSettingsPage.tsx';
 import { MasterStationPage } from './features/owner/MasterStationPage.tsx';
 import { MenuPage } from './features/owner/MenuPage.tsx';
 import { OutletOverviewPage } from './features/owner/OutletOverviewPage.tsx';
 import { ReportsAnalyticsPage } from './features/owner/ReportsAnalyticsPage.tsx';
+import { StaffPage } from './features/owner/StaffPage.tsx';
 import { SubscriptionBillingPage } from './features/owner/SubscriptionBillingPage.tsx';
 import { Button } from './components/ui/button.tsx';
 import {
@@ -340,6 +342,15 @@ export default function App() {
             <MenuPage api={api} outlet={selectedOutlet} outlets={outlets} />
           ) : route === 'owner-floorplan' ? (
             <FloorplanPage api={api} outlet={selectedOutlet} />
+          ) : route === 'owner-staff' ? (
+            <StaffPage api={api} outlet={selectedOutlet} outlets={outlets} />
+          ) : route === 'owner-billing' ? (
+            <BillingSettingsPage
+              api={api}
+              outlet={selectedOutlet}
+              onNavigate={navigate}
+              onSettingsChanged={loadOwnerOutlets}
+            />
           ) : route === 'owner-license' ? (
             <SubscriptionBillingPage api={api} outlet={selectedOutlet} />
           ) : (
