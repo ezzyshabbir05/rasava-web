@@ -1,5 +1,3 @@
-'use client'
-
 import { markMounted, mergeRefs } from '@/lib/refs'
 import { animateSize, transitionsSettled, withoutTransition } from '@/lib/resize'
 import {

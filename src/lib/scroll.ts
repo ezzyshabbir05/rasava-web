@@ -1,3 +1,5 @@
+'use client'
+
 import { reducesMotion } from '@/lib/reduce-motion'
 import { roleDuration, runningTransitions, transitionsQuiet } from '@/lib/resize'
 import { isRTL } from '@ui-sdk/core'

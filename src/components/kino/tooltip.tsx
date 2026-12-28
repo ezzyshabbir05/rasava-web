@@ -1,3 +1,5 @@
+'use client'
+
 import { Kbd } from '@/components/kino/kbd'
 import {
   GLIDE_GROUP_CLOSE_DELAY,

@@ -55,6 +55,12 @@
   --color-presence-3: var(--presence-3);
   --color-presence-2: var(--presence-2);
   --color-presence-1: var(--presence-1);
+  --color-chart-accent: var(--chart-accent);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
 }
 
 :root {
@@ -102,6 +108,12 @@
   --line: color-mix(in oklab, var(--border) 60%, transparent);
   --hover: color-mix(in oklab, var(--foreground) 3%, transparent);
   --hover-box: color-mix(in oklab, var(--foreground) 3%, var(--background));
+  --chart-1: oklch(0.57 0.21 259);
+  --chart-2: oklch(0.42 0.19 266);
+  --chart-3: oklch(0.71 0.14 252);
+  --chart-4: oklch(0.84 0.01 260);
+  --chart-5: oklch(0.6 0.03 260);
+  --chart-accent: oklch(0.57 0.21 259);
 }
 
 .dark {
@@ -148,6 +160,12 @@
   --line: color-mix(in oklab, var(--border) 70%, transparent);
   --hover: color-mix(in oklab, var(--foreground) 5%, transparent);
   --hover-box: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  --chart-1: oklch(0.65 0.19 258);
+  --chart-2: oklch(0.52 0.17 265);
+  --chart-3: oklch(0.76 0.12 250);
+  --chart-4: oklch(0.42 0.01 260);
+  --chart-5: oklch(0.6 0.03 260);
+  --chart-accent: oklch(0.57 0.21 259);
 }
 
 @layer base {

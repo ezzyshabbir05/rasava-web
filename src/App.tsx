@@ -7,6 +7,8 @@ import { PagePlaceholder } from './components/shell/PagePlaceholder.tsx';
 import { ALL_NAV_ENTRIES, RasavaAppShell } from './components/shell/RasavaAppShell.tsx';
 import { MasterStationPage } from './features/owner/MasterStationPage.tsx';
 import { MenuPage } from './features/owner/MenuPage.tsx';
+import { OutletOverviewPage } from './features/owner/OutletOverviewPage.tsx';
+import { ReportsAnalyticsPage } from './features/owner/ReportsAnalyticsPage.tsx';
 import { Button } from './components/ui/button.tsx';
 import {
   Dialog,
@@ -283,7 +285,19 @@ export default function App() {
         onAddOutlet={!isAdmin ? () => setAddOutletOpen(true) : undefined}
       >
         <ErrorBoundary scope="section" resetKey={`${route}:${selectedOutlet?.id ?? ''}`}>
-          {route === 'owner-devices' ? (
+          {route === 'owner-overview' ? (
+            <OutletOverviewPage
+              api={api}
+              outlet={selectedOutlet}
+              onNavigate={navigate}
+            />
+          ) : route === 'owner-reports' ? (
+            <ReportsAnalyticsPage
+              api={api}
+              outlet={selectedOutlet}
+              outlets={outlets}
+            />
+          ) : route === 'owner-devices' ? (
             <MasterStationPage
               api={api}
               user={user}
