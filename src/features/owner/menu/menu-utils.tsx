@@ -86,10 +86,9 @@ export function normalizeScheduleForSave(
     if (start === end) {
       return { schedule: null, error: 'Schedule start and end times cannot be identical.' };
     }
-    const days =
-      Array.isArray(w.days) && w.days.length > 0
-        ? w.days.filter((d) => d >= 1 && d <= 7)
-        : ALL_SCHEDULE_DAYS;
+    const days = Array.isArray(w.days)
+      ? w.days.filter((d) => d >= 1 && d <= 7)
+      : ALL_SCHEDULE_DAYS;
     if (days.length === 0) {
       return { schedule: null, error: 'Select at least one day for each schedule window.' };
     }

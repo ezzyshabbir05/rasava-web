@@ -36,6 +36,7 @@ export function ItemComboTab({
           type="button"
           size="sm"
           variant="outline"
+          disabled={comboItemOptions.length === 0}
           onClick={() =>
             setComboGroups((prev) => [...prev, { name: '', min_select: 1, max_select: 1, items: [] }])
           }
@@ -44,6 +45,12 @@ export function ItemComboTab({
           Add Slot
         </Button>
       </div>
+
+      {comboItemOptions.length === 0 ? (
+        <p className="text-muted-foreground rounded-lg border p-3 text-sm">
+          Create at least one active single dish in this outlet first to use it as a combo choice.
+        </p>
+      ) : null}
 
       {comboGroups.map((cg, gi) => (
         <Card key={gi} className="bg-muted/20 py-4 shadow-none">

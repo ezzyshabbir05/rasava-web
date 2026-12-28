@@ -331,16 +331,25 @@ export function ItemEditorSheet({
 
     const keptVarIndexRemap = new Map<number, number>();
     const cleanVars: Array<Record<string, unknown>> = [];
+    const seenVarNames = new Set<string>();
     if (hasVariations) {
       for (let origIdx = 0; origIdx < variations.length; origIdx += 1) {
         const v = variations[origIdx]!;
-        if (v.name.trim().length === 0) continue;
+        const trimmedVarName = v.name.trim();
+        if (trimmedVarName.length === 0) continue;
+        const lowerVar = trimmedVarName.toLowerCase();
+        if (seenVarNames.has(lowerVar)) {
+          toast.error(`Duplicate variation name "${trimmedVarName}".`);
+          setTab('variations');
+          return;
+        }
+        seenVarNames.add(lowerVar);
         if (perVarAddons) {
           for (const g of v.addon_groups) {
             if (g.name.trim().length === 0 && g.items.every((it) => it.name.trim().length === 0)) continue;
             const err = validateEditableAddonGroup(g);
             if (err) {
-              toast.error(`${v.name.trim()}: ${err}`);
+              toast.error(`${trimmedVarName}: ${err}`);
               setTab('variations');
               return;
             }
@@ -349,7 +358,7 @@ export function ItemEditorSheet({
         keptVarIndexRemap.set(origIdx, cleanVars.length);
         cleanVars.push({
           id: v.id,
-          name: v.name.trim(),
+          name: trimmedVarName,
           short_code: v.short_code.trim() || null,
           price_minor: Math.max(0, Math.round((Number(v.price_rupees) || 0) * 100)),
           is_default: v.is_default,
@@ -357,6 +366,9 @@ export function ItemEditorSheet({
           display_order: cleanVars.length + 1,
           addon_groups: perVarAddons ? toApiAddonGroups(v.addon_groups) : [],
         });
+      }
+      if (cleanVars.length > 0 && !cleanVars.some((cv) => cv.is_default === true)) {
+        cleanVars[0]!.is_default = true;
       }
     }
 
@@ -366,10 +378,33 @@ export function ItemEditorSheet({
       return;
     }
 
+    if (itemType === 'COMBO') {
+      for (const cg of comboGroups) {
+        const slotName = cg.name.trim();
+        const validItems = cg.items.filter((ci) => Boolean(ci.menu_item_id));
+        if (!slotName && validItems.length === 0) continue;
+        if (!slotName) {
+          toast.error('Enter a slot name for each combo group.');
+          setTab('combo');
+          return;
+        }
+        if (validItems.length === 0) {
+          toast.error(`Add at least one dish choice to combo slot "${slotName}".`);
+          setTab('combo');
+          return;
+        }
+        if (cg.max_select < Math.max(1, cg.min_select)) {
+          toast.error(`Combo slot "${slotName}" max selection must be at least min selection.`);
+          setTab('combo');
+          return;
+        }
+      }
+    }
+
     const cleanCombos =
       itemType === 'COMBO'
         ? comboGroups
-            .filter((cg) => cg.name.trim().length > 0 && cg.items.length > 0)
+            .filter((cg) => cg.name.trim().length > 0 && cg.items.some((ci) => Boolean(ci.menu_item_id)))
             .map((cg, gi) => ({
               name: cg.name.trim(),
               min_select: Math.max(0, cg.min_select),
@@ -398,7 +433,6 @@ export function ItemEditorSheet({
       const val = raw.trim();
       if (!val) continue;
       const num = Number(val);
-      if (!Number.isFinite(num) || num < 0) continue;
       const parts = k.split(':');
       let variation_index: number | null = null;
       let scopeType = '';
@@ -417,6 +451,11 @@ export function ItemEditorSheet({
         scopeVal = parts[3] ?? '';
       }
       if (!scopeType || !scopeVal) continue;
+      if (!Number.isFinite(num) || num < 0) {
+        toast.error('Area and channel override prices must be 0 or higher.');
+        setTab('pricing');
+        return;
+      }
       priceOverrides.push({
         variation_id: null,
         variation_index,

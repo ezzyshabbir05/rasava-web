@@ -18,7 +18,7 @@ import {
   UtensilsCrossedIcon,
   XIcon,
 } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -209,6 +209,8 @@ export function MenuPage({
   const [copySourceOutletId, setCopySourceOutletId] = useState('');
   const [busy, setBusy] = useState(false);
   const [togglingItemId, setTogglingItemId] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   const otherOutlets = useMemo(
     () => outlets.filter((o) => o.id !== outletId),
@@ -217,33 +219,66 @@ export function MenuPage({
 
   const loadAll = useCallback(
     async (silent = false) => {
+      abortRef.current?.abort();
       if (!outletId) {
         setLoading(false);
         return;
       }
+      const seq = ++requestSeqRef.current;
+      const controller = new AbortController();
+      abortRef.current = controller;
       if (silent) setRefreshing(true);
       else setLoading(true);
       setLoadError(null);
       try {
         const [menuRes, tgRes, floorRes, stationRes] = await Promise.all([
-          api.request<CatalogBundleDto>(`/api/v1/outlets/${outletId}/menu`),
-          api.request<TaxGroupDto[]>('/api/v1/tax-groups').catch(() => [] as TaxGroupDto[]),
+          api.request<CatalogBundleDto>(`/api/v1/outlets/${outletId}/menu`, {
+            signal: controller.signal,
+          }),
           api
-            .request<TablesBundleDto>(`/api/v1/outlets/${outletId}/floorplan`)
+            .request<TaxGroupDto[]>('/api/v1/tax-groups', { signal: controller.signal })
+            .catch(() => [] as TaxGroupDto[]),
+          api
+            .request<TablesBundleDto>(`/api/v1/outlets/${outletId}/floorplan`, {
+              signal: controller.signal,
+            })
             .catch(() => ({ sections: [], tables: [] })),
           api
-            .request<KitchenStationDto[]>(`/api/v1/outlets/${outletId}/kitchen-stations`)
+            .request<KitchenStationDto[]>(`/api/v1/outlets/${outletId}/kitchen-stations`, {
+              signal: controller.signal,
+            })
             .catch(() => [] as KitchenStationDto[]),
         ]);
+        if (controller.signal.aborted || seq !== requestSeqRef.current) return;
         setBundle(menuRes);
         setTaxGroups(tgRes);
         setSections(floorRes.sections ?? []);
         setKitchenStations(stationRes);
+        setSelectedCatId((prev) =>
+          prev === ALL_CATEGORIES_ID || menuRes.categories.some((c) => c.id === prev)
+            ? prev
+            : ALL_CATEGORIES_ID,
+        );
+        const itemIds = new Set(menuRes.items.map((i) => i.id));
+        setSelectedIds((prev) => {
+          const next = new Set<string>();
+          for (const id of prev) if (itemIds.has(id)) next.add(id);
+          return next;
+        });
+        setExpandedIds((prev) => {
+          const next = new Set<string>();
+          for (const id of prev) if (itemIds.has(id)) next.add(id);
+          return next;
+        });
       } catch (err) {
-        setLoadError(getErrorMessage(err, 'Failed to load outlet menu.'));
+        if (!controller.signal.aborted && seq === requestSeqRef.current) {
+          setLoadError(getErrorMessage(err, 'Failed to load outlet menu.'));
+        }
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (!controller.signal.aborted && seq === requestSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [api, outletId],
@@ -255,6 +290,17 @@ export function MenuPage({
     setSections([]);
     setKitchenStations([]);
     setLoadError(null);
+    setCatDialogOpen(false);
+    setItemSheetOpen(false);
+    setCopyDialogOpen(false);
+    setPendingDelete(null);
+    setEditingCat(null);
+    setEditingItem(null);
+    setSearch('');
+    setDietFilter('all');
+    setTagFilter('all');
+    setOrderTypeFilter('all');
+    setStockFilter('all');
   }, [outletId]);
 
   useEffect(() => {
@@ -263,6 +309,9 @@ export function MenuPage({
     setExpandedIds(new Set());
     setPage(1);
     void loadAll(false);
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [loadAll]);
 
   const sortedCategories = useMemo(
@@ -536,6 +585,8 @@ export function MenuPage({
         method: 'POST',
       });
       setCopyDialogOpen(false);
+      setSelectedCatId(ALL_CATEGORIES_ID);
+      clearFilters();
       toast.success('Menu copied as an independent snapshot for this outlet.');
       await loadAll(true);
     } catch (err) {
@@ -1564,7 +1615,9 @@ export function MenuPage({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pendingDelete?.kind === 'category'
-                ? 'Move or delete dishes inside this category before removing it.'
+                ? (itemCountByCat.get(pendingDelete.target.id) ?? 0) > 0
+                  ? `This category still contains ${itemCountByCat.get(pendingDelete.target.id)} dish(es). Move or delete those dishes first before deleting it.`
+                  : 'This permanently deletes the empty category from this outlet menu.'
                 : 'This permanently removes the dish, its variants, and its add-ons from this outlet menu.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1572,7 +1625,11 @@ export function MenuPage({
             <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              disabled={busy}
+              disabled={
+                busy ||
+                (pendingDelete?.kind === 'category' &&
+                  (itemCountByCat.get(pendingDelete.target.id) ?? 0) > 0)
+              }
               onClick={(e) => {
                 e.preventDefault();
                 void confirmDelete();
