@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { LoginPage } from './components/LoginPage.tsx';
 import { LogoLoading } from './components/LogoLoading.tsx';
-import { OneeMascot } from './components/mascot/OneeMascot.tsx';
+import { AiChatWidget } from './components/ai-chat/AiChatWidget.tsx';
+import AIOrbFace from './components/ui/ai-orb-face.tsx';
 import { PagePlaceholder } from './components/shell/PagePlaceholder.tsx';
 import { ALL_NAV_ENTRIES, RasavaAppShell } from './components/shell/RasavaAppShell.tsx';
 import { FloorplanPage } from './features/owner/FloorplanPage.tsx';
@@ -176,7 +177,9 @@ export default function App() {
     return (
       <div className="flex h-full items-center justify-center p-6">
         <LogoLoading label="Loading Rasava Cloud..." />
-        <OneeMascot state="thinking" statusHint="Waking up Rasava Cloud…" />
+        <div className="fixed right-5 bottom-5 z-40 print:hidden">
+          <AIOrbFace state="thinking" size={64} aria-label="Loading Rasava Cloud" />
+        </div>
       </div>
     );
   }
@@ -210,7 +213,10 @@ export default function App() {
             }
           }}
         />
-        <OneeMascot state="happy" statusHint="Welcome to Rasava Cloud!" routeKey="login" />
+        <AiChatWidget
+          statusHint="Welcome to Rasava Cloud!"
+          context={{ isLogin: true }}
+        />
       </>
     );
   }
@@ -288,12 +294,7 @@ export default function App() {
     !isAdmin &&
     route === 'owner-devices' &&
     Boolean(selectedOutlet && selectedOutlet.master_station_status !== 'ACTIVE');
-  const mascotState = licenseNeedsAttention
-    ? 'alerting'
-    : stationNeedsPairing
-      ? 'curious'
-      : 'idle';
-  const mascotHint = licenseNeedsAttention
+  const assistantHint = licenseNeedsAttention
     ? `${selectedOutlet?.trade_name ?? 'Outlet'} license needs attention`
     : stationNeedsPairing
       ? 'Ready to pair your Master Station'
@@ -339,11 +340,11 @@ export default function App() {
               onRefreshOutlets={loadOwnerOutlets}
             />
           ) : route === 'owner-menu' ? (
-            <MenuPage api={api} outlet={selectedOutlet} outlets={outlets} />
+            <MenuPage api={api} outlet={selectedOutlet} />
           ) : route === 'owner-floorplan' ? (
             <FloorplanPage api={api} outlet={selectedOutlet} />
           ) : route === 'owner-staff' ? (
-            <StaffPage api={api} outlet={selectedOutlet} outlets={outlets} />
+            <StaffPage api={api} outlet={selectedOutlet} />
           ) : route === 'owner-billing' ? (
             <BillingSettingsPage
               api={api}
@@ -395,11 +396,15 @@ export default function App() {
         </DialogContent>
       </Dialog>
 
-      <OneeMascot
-        state={mascotState}
-        statusHint={mascotHint}
+      <AiChatWidget
+        statusHint={assistantHint}
         attention={licenseNeedsAttention}
-        routeKey={`${route}:${selectedOutlet?.id ?? ''}`}
+        context={{
+          route,
+          outletName: selectedOutlet?.trade_name ?? null,
+          licenseStatus: outletLicenseStatus ?? null,
+          isAdmin,
+        }}
       />
     </>
   );

@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import {
   getErrorMessage,
@@ -27,7 +28,13 @@ import {
   type FloorSectionDto,
   type RasavaApiClient,
 } from '@/lib/index';
-import { CAPACITY_PRESETS, validateTableCode } from './floorplan-utils.ts';
+import {
+  CAPACITY_PRESETS,
+  validateOptionalSeatCapacity,
+  validateTableCode,
+} from './floorplan-utils.ts';
+
+const NO_AREA_VALUE = '__NO_AREA__';
 
 export interface TableDialogProps {
   api: RasavaApiClient;
@@ -56,9 +63,9 @@ export function TableDialog({
   onSaved,
   onRequestDelete,
 }: TableDialogProps) {
-  const [sectionId, setSectionId] = useState('');
+  const [sectionValue, setSectionValue] = useState<string>(NO_AREA_VALUE);
   const [tableCode, setTableCode] = useState('');
-  const [seatCapacityRaw, setSeatCapacityRaw] = useState('4');
+  const [seatCapacityRaw, setSeatCapacityRaw] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -67,18 +74,18 @@ export function TableDialog({
   useEffect(() => {
     if (!open) return;
     if (editing) {
-      setSectionId(editing.section_id);
+      setSectionValue(editing.section_id ?? NO_AREA_VALUE);
       setTableCode(editing.table_code);
-      setSeatCapacityRaw(String(editing.seat_capacity));
+      setSeatCapacityRaw(editing.seat_capacity !== null ? String(editing.seat_capacity) : '');
       setIsActive(editing.is_active);
     } else {
-      const initialSec =
-        sections.find((s) => s.id === defaultSectionId) ??
-        sections.find((s) => s.is_active) ??
-        sections[0];
-      setSectionId(initialSec?.id ?? '');
+      setSectionValue(
+        defaultSectionId && sections.some((s) => s.id === defaultSectionId)
+          ? defaultSectionId
+          : NO_AREA_VALUE,
+      );
       setTableCode('');
-      setSeatCapacityRaw('4');
+      setSeatCapacityRaw('');
       setIsActive(true);
     }
     setTouched(false);
@@ -93,10 +100,10 @@ export function TableDialog({
     ? `Table "${normalizedCode}" already exists in this outlet.`
     : null;
   const visibleCodeError = touched ? (codeFormatErr ?? duplicateErr) : duplicateErr;
-  const seatCapacity = seatCapacityRaw.trim() === '' ? Number.NaN : Number(seatCapacityRaw);
-  const invalidCap =
-    !Number.isInteger(seatCapacity) || seatCapacity < 1 || seatCapacity > 50;
-  const isInvalid = Boolean(!sectionId || codeFormatErr || duplicateErr || invalidCap);
+
+  const { value: seatCapacity, error: capError } = validateOptionalSeatCapacity(seatCapacityRaw);
+  const sectionId = sectionValue === NO_AREA_VALUE ? null : sectionValue;
+  const isInvalid = Boolean(codeFormatErr || duplicateErr || capError);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -143,12 +150,12 @@ export function TableDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {editing ? `Edit Table — ${editing.table_code}` : 'Add Dining Table'}
+            {editing ? `Edit table — ${editing.table_code}` : 'Add table'}
           </DialogTitle>
           <DialogDescription>
             {editing
-              ? 'Changes sync immediately to linked POS terminals.'
-              : 'Create a single table such as VIP1, BAR3, or T12.'}
+              ? 'Updates sync immediately to linked POS terminals.'
+              : 'Area and number of persons are optional.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -167,22 +174,22 @@ export function TableDialog({
                 {activeOrderCount} active order{activeOrderCount === 1 ? '' : 's'} on this table
               </AlertTitle>
               <AlertDescription>
-                Deletion is locked while open or billed orders are attached. Close the bill first or
-                deactivate temporarily.
+                Close the open bill before deleting this table.
               </AlertDescription>
             </Alert>
           ) : null}
 
           <div className="space-y-1.5">
-            <Label>Floor Area</Label>
-            <Select value={sectionId} onValueChange={setSectionId}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select floor area" />
+            <Label htmlFor="table-area">Area (optional)</Label>
+            <Select value={sectionValue} onValueChange={setSectionValue}>
+              <SelectTrigger id="table-area" className="w-full">
+                <SelectValue placeholder="No area" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value={NO_AREA_VALUE}>No area</SelectItem>
                 {sections.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.is_active ? s.name : `${s.name} (Inactive)`}
+                    {s.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -191,7 +198,7 @@ export function TableDialog({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="table-code">Table Code</Label>
+              <Label htmlFor="table-code">Table code</Label>
               <Input
                 id="table-code"
                 autoFocus
@@ -210,29 +217,32 @@ export function TableDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="table-seats">Seat Capacity</Label>
+              <Label htmlFor="table-seats">No. of persons (optional)</Label>
               <Input
                 id="table-seats"
                 type="number"
                 min={1}
                 max={50}
+                placeholder="Optional"
                 value={seatCapacityRaw}
-                aria-invalid={invalidCap}
+                aria-invalid={Boolean(capError)}
                 onChange={(e) => setSeatCapacityRaw(e.target.value)}
               />
-              {invalidCap ? <p className="text-destructive text-xs">Whole number 1–50.</p> : null}
+              {capError ? <p className="text-destructive text-xs">{capError}</p> : null}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-muted-foreground text-xs">Quick seats:</span>
+            <span className="text-muted-foreground text-xs">Quick:</span>
             {CAPACITY_PRESETS.map((cap) => (
               <Button
                 key={cap}
                 type="button"
                 size="xs"
                 variant={seatCapacity === cap ? 'default' : 'outline'}
-                onClick={() => setSeatCapacityRaw(String(cap))}
+                onClick={() =>
+                  setSeatCapacityRaw(seatCapacity === cap ? '' : String(cap))
+                }
               >
                 {cap}
               </Button>
@@ -240,15 +250,22 @@ export function TableDialog({
           </div>
 
           {editing ? (
-            <label className="bg-muted/20 flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3">
-              <div>
-                <p className="text-sm font-medium">Available on POS Terminal</p>
-                <p className="text-muted-foreground text-xs">
-                  Turn off to temporarily close this table (e.g., maintenance or reserved event).
-                </p>
+            <>
+              <Separator />
+              <div className="flex items-center justify-between gap-4">
+                <div className="space-y-0.5">
+                  <Label htmlFor="table-active">Active table</Label>
+                  <p className="text-muted-foreground text-xs">
+                    Inactive tables stay hidden on POS without being deleted.
+                  </p>
+                </div>
+                <Switch
+                  id="table-active"
+                  checked={isActive}
+                  onCheckedChange={setIsActive}
+                />
               </div>
-              <Switch checked={isActive} onCheckedChange={setIsActive} />
-            </label>
+            </>
           ) : null}
         </form>
 
@@ -280,7 +297,7 @@ export function TableDialog({
               form="table-editor-form"
               disabled={busy || (isInvalid && touched)}
             >
-              {busy ? 'Saving…' : editing ? 'Save Table' : 'Add Table'}
+              {busy ? 'Saving…' : editing ? 'Save changes' : 'Add table'}
             </Button>
           </div>
         </DialogFooter>

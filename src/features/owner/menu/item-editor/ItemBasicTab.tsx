@@ -43,8 +43,6 @@ export function ItemBasicTab({
   setUnitLabel,
   prepTimeMin,
   setPrepTimeMin,
-  externalCode,
-  setExternalCode,
   description,
   setDescription,
   imageUrl,
@@ -76,8 +74,6 @@ export function ItemBasicTab({
   setUnitLabel: (v: string) => void;
   prepTimeMin: number;
   setPrepTimeMin: (v: number) => void;
-  externalCode: string;
-  setExternalCode: (v: string) => void;
   description: string;
   setDescription: (v: string) => void;
   imageUrl: string;
@@ -88,7 +84,7 @@ export function ItemBasicTab({
   setIsFavorite: (v: boolean) => void;
 }) {
   const [advancedOpen, setAdvancedOpen] = useState(
-    Boolean(prepTimeMin > 0 || externalCode.trim() || description.trim() || imageUrl.trim()),
+    Boolean(prepTimeMin > 0 || description.trim() || imageUrl.trim()),
   );
 
   return (
@@ -269,26 +265,15 @@ export function ItemBasicTab({
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent className="space-y-3 pt-2">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="item-prep-time">Prep Time (min)</Label>
-              <Input
-                id="item-prep-time"
-                type="number"
-                min={0}
-                value={prepTimeMin}
-                onChange={(e) => setPrepTimeMin(Math.max(0, Number(e.target.value) || 0))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="item-ext-code">External Code / SKU</Label>
-              <Input
-                id="item-ext-code"
-                placeholder="Aggregator or ERP code"
-                value={externalCode}
-                onChange={(e) => setExternalCode(e.target.value)}
-              />
-            </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="item-prep-time">Prep Time (min)</Label>
+            <Input
+              id="item-prep-time"
+              type="number"
+              min={0}
+              value={prepTimeMin}
+              onChange={(e) => setPrepTimeMin(Math.max(0, Number(e.target.value) || 0))}
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="item-desc">Description</Label>

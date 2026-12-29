@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { formatINR, type FloorSectionDto, type TaxGroupDto } from '@/lib/index';
+import { formatINR, formatSlabLabel, type FloorSectionDto, type TaxSlabDto } from '@/lib/index';
 import type { EditableVariation } from './editor-types.ts';
 
 const CHANNELS = [
@@ -28,9 +28,9 @@ export function ItemPricingTab({
   setContainerRupees,
   containerMode,
   setContainerMode,
-  taxGroupId,
-  setTaxGroupId,
-  taxGroups,
+  gstRateBps,
+  setGstRateBps,
+  taxSlabs,
   taxInclusiveMode,
   setTaxInclusiveMode,
   hsnCode,
@@ -51,9 +51,9 @@ export function ItemPricingTab({
   setContainerRupees: (v: number) => void;
   containerMode: 'PER_ITEM' | 'FLAT';
   setContainerMode: (v: 'PER_ITEM' | 'FLAT') => void;
-  taxGroupId: string;
-  setTaxGroupId: (v: string) => void;
-  taxGroups: TaxGroupDto[];
+  gstRateBps: number;
+  setGstRateBps: (v: number) => void;
+  taxSlabs: TaxSlabDto[];
   taxInclusiveMode: 'DEFAULT' | 'INCLUSIVE' | 'EXCLUSIVE';
   setTaxInclusiveMode: (v: 'DEFAULT' | 'INCLUSIVE' | 'EXCLUSIVE') => void;
   hsnCode: string;
@@ -140,19 +140,18 @@ export function ItemPricingTab({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="space-y-1.5">
-          <Label>Tax Group</Label>
+          <Label>GST Slab</Label>
           <Select
-            value={taxGroupId || '__DEFAULT__'}
-            onValueChange={(v) => setTaxGroupId(v === '__DEFAULT__' ? '' : v)}
+            value={String(gstRateBps)}
+            onValueChange={(v) => setGstRateBps(Number(v))}
           >
             <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__DEFAULT__">Outlet Default / Exempt</SelectItem>
-              {taxGroups.map((t) => (
-                <SelectItem key={t.id} value={t.id}>
-                  {t.name}
+              {taxSlabs.map((slab) => (
+                <SelectItem key={slab.code} value={String(slab.rate_bps)}>
+                  {formatSlabLabel(slab)}
                 </SelectItem>
               ))}
             </SelectContent>

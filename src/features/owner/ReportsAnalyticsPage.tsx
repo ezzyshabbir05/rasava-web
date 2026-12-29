@@ -15,11 +15,8 @@ import {
   ChartXAxis,
   ChartYAxis,
 } from '@/components/kino/chart';
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from '@/components/kino/segmented-control';
-import { Tabs, TabsList, TabsPanel, TabsTab } from '@/components/kino/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -592,31 +589,40 @@ export function ReportsAnalyticsPage({
 
         <div className="flex flex-wrap items-center gap-2.5">
           {isMultiOutlet ? (
-            <SegmentedControl
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
               aria-label="Report scope"
               value={effectiveScope}
               onValueChange={(next) => {
+                if (!next) return;
                 const nextScope = next as ScopeMode;
                 setScope(nextScope);
                 if (nextScope === 'all') setActiveTab('sales');
               }}
             >
-              <SegmentedControlItem value="outlet">This outlet</SegmentedControlItem>
-              <SegmentedControlItem value="all">All outlets</SegmentedControlItem>
-            </SegmentedControl>
+              <ToggleGroupItem value="outlet">This outlet</ToggleGroupItem>
+              <ToggleGroupItem value="all">All outlets</ToggleGroupItem>
+            </ToggleGroup>
           ) : null}
 
-          <SegmentedControl
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
             aria-label="Report date range"
             value={range}
-            onValueChange={(next) => setRange(next as ReportsRangePreset)}
+            onValueChange={(next) => {
+              if (next) setRange(next as ReportsRangePreset);
+            }}
           >
             {RANGE_OPTIONS.map((opt) => (
-              <SegmentedControlItem key={opt.value} value={opt.value}>
+              <ToggleGroupItem key={opt.value} value={opt.value}>
                 {opt.label}
-              </SegmentedControlItem>
+              </ToggleGroupItem>
             ))}
-          </SegmentedControl>
+          </ToggleGroup>
 
           <Button
             variant="outline"
@@ -652,18 +658,17 @@ export function ReportsAnalyticsPage({
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as ReportTabId)}>
         {effectiveScope === 'outlet' ? (
-          <TabsList className="mb-1 w-full justify-start overflow-x-auto sm:w-fit">
-            <TabsTab value="sales">Sales</TabsTab>
-            <TabsTab value="items">Item mix</TabsTab>
-            <TabsTab value="taxes">Taxes &amp; GSTR-1</TabsTab>
-            <TabsTab value="tenders">Tenders &amp; shifts</TabsTab>
-            <TabsTab value="peak">Peak hours</TabsTab>
-            <TabsTab value="books">Leakage &amp; books</TabsTab>
+          <TabsList className="mb-1 max-w-full overflow-x-auto">
+            <TabsTrigger value="sales">Sales</TabsTrigger>
+            <TabsTrigger value="items">Item mix</TabsTrigger>
+            <TabsTrigger value="taxes">Taxes &amp; GSTR-1</TabsTrigger>
+            <TabsTrigger value="tenders">Tenders &amp; shifts</TabsTrigger>
+            <TabsTrigger value="peak">Peak hours</TabsTrigger>
+            <TabsTrigger value="books">Leakage &amp; books</TabsTrigger>
           </TabsList>
         ) : null}
 
-        {/* Default tab: exact mastercopy of Kino Reports screenshot */}
-        <TabsPanel value="sales" className="mt-4 flex flex-col gap-5">
+        <TabsContent value="sales" className="mt-4 flex flex-col gap-5">
           {/* 4-column metric card */}
           <Card className="gap-0 overflow-hidden py-0 shadow-none">
             <KpiStrip
@@ -903,38 +908,38 @@ export function ReportsAnalyticsPage({
               </CardContent>
             </Card>
           ) : null}
-        </TabsPanel>
+        </TabsContent>
 
         {effectiveScope === 'outlet' ? (
           <>
-            <TabsPanel value="items" className="mt-4">
+            <TabsContent value="items" className="mt-4">
               <ItemMixTab items={items} loading={detailLoading} />
-            </TabsPanel>
+            </TabsContent>
 
-            <TabsPanel value="taxes" className="mt-4">
+            <TabsContent value="taxes" className="mt-4">
               <TaxesGstr1Tab taxReport={taxReport} gstr1={gstr1} loading={detailLoading} />
-            </TabsPanel>
+            </TabsContent>
 
-            <TabsPanel value="tenders" className="mt-4">
+            <TabsContent value="tenders" className="mt-4">
               <TendersShiftsTab
                 tenders={tenders}
                 shifts={shifts}
                 zReports={zReports}
                 loading={detailLoading}
               />
-            </TabsPanel>
+            </TabsContent>
 
-            <TabsPanel value="peak" className="mt-4">
+            <TabsContent value="peak" className="mt-4">
               <PeakHoursTab peakHours={peakHours} loading={detailLoading} />
-            </TabsPanel>
+            </TabsContent>
 
-            <TabsPanel value="books" className="mt-4">
+            <TabsContent value="books" className="mt-4">
               <LeakageBooksTab
                 leakage={leakage}
                 accounting={accounting}
                 loading={detailLoading}
               />
-            </TabsPanel>
+            </TabsContent>
           </>
         ) : null}
       </Tabs>

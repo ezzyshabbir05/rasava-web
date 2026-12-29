@@ -25,7 +25,7 @@ import {
   type MenuItemDto,
   type MenuScheduleWindow,
   type RasavaApiClient,
-  type TaxGroupDto,
+  usePlatformRules,
 } from '@/lib/index';
 import { ALL_SCHEDULE_DAYS, normalizeScheduleForSave, ScheduleWindowsEditor } from './menu-utils.tsx';
 import {
@@ -54,7 +54,6 @@ export function ItemEditorSheet({
   initialTab = 'basic',
   defaultCategoryId,
   bundle,
-  taxGroups,
   sections,
   kitchenStations,
   onOpenChange,
@@ -67,12 +66,12 @@ export function ItemEditorSheet({
   initialTab?: ItemEditorTab;
   defaultCategoryId?: string;
   bundle: CatalogBundleDto;
-  taxGroups: TaxGroupDto[];
   sections: FloorSectionDto[];
   kitchenStations: KitchenStationDto[];
   onOpenChange: (open: boolean) => void;
   onSaved: () => Promise<void>;
 }) {
+  const { taxSlabs } = usePlatformRules(api);
   const [tab, setTab] = useState<ItemEditorTab>('basic');
   const [busy, setBusy] = useState(false);
 
@@ -90,14 +89,13 @@ export function ItemEditorSheet({
   const [unitLabel, setUnitLabel] = useState('pcs');
   const [allowDecimals, setAllowDecimals] = useState(false);
   const [kitchenStation, setKitchenStation] = useState('KITCHEN');
-  const [externalCode, setExternalCode] = useState('');
   const [isFavorite, setIsFavorite] = useState(false);
 
   // Pricing & Tax
   const [basePriceRupees, setBasePriceRupees] = useState(0);
   const [containerRupees, setContainerRupees] = useState(0);
   const [containerMode, setContainerMode] = useState<'PER_ITEM' | 'FLAT'>('PER_ITEM');
-  const [taxGroupId, setTaxGroupId] = useState('');
+  const [gstRateBps, setGstRateBps] = useState(500);
   const [taxInclusiveMode, setTaxInclusiveMode] = useState<'DEFAULT' | 'INCLUSIVE' | 'EXCLUSIVE'>('DEFAULT');
   const [hsnCode, setHsnCode] = useState('');
   const [isDiscountable, setIsDiscountable] = useState(true);
@@ -133,13 +131,12 @@ export function ItemEditorSheet({
       setUnitLabel(editing.unit_label || 'pcs');
       setAllowDecimals(editing.allow_decimals);
       setKitchenStation(editing.kitchen_station || 'KITCHEN');
-      setExternalCode(editing.external_code ?? '');
       setIsFavorite(editing.is_favorite);
 
       setBasePriceRupees(editing.base_price_minor / 100);
       setContainerRupees(editing.packing_charge_minor / 100);
       setContainerMode(editing.packing_charge_mode);
-      setTaxGroupId(editing.tax_group_id ?? '');
+      setGstRateBps(editing.gst_rate_bps ?? 500);
       setTaxInclusiveMode(
         editing.is_tax_inclusive === true
           ? 'INCLUSIVE'
@@ -232,13 +229,12 @@ export function ItemEditorSheet({
       setUnitLabel('pcs');
       setAllowDecimals(false);
       setKitchenStation(kitchenStations.find((s) => s.is_active)?.code ?? 'KITCHEN');
-      setExternalCode('');
       setIsFavorite(false);
 
       setBasePriceRupees(0);
       setContainerRupees(0);
       setContainerMode('PER_ITEM');
-      setTaxGroupId(taxGroups.find((t) => t.is_default)?.id ?? '');
+      setGstRateBps(500);
       setTaxInclusiveMode('DEFAULT');
       setHsnCode('');
       setIsDiscountable(true);
@@ -255,7 +251,7 @@ export function ItemEditorSheet({
       setIsAvailable(true);
       setWindows([]);
     }
-  }, [open, editing, initialTab, defaultCategoryId, bundle, taxGroups, kitchenStations]);
+  }, [open, editing, initialTab, defaultCategoryId, bundle, kitchenStations]);
 
   const stationOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -484,13 +480,12 @@ export function ItemEditorSheet({
         base_price_minor: Math.max(0, Math.round((Number(basePriceRupees) || 0) * 100)),
         packing_charge_minor: Math.max(0, Math.round((Number(containerRupees) || 0) * 100)),
         packing_charge_mode: containerMode,
-        tax_group_id: taxGroupId || null,
+        gst_rate_bps: gstRateBps,
         is_tax_inclusive:
           taxInclusiveMode === 'INCLUSIVE' ? true : taxInclusiveMode === 'EXCLUSIVE' ? false : null,
         hsn_sac_code: hsnCode.trim() || null,
         kitchen_station: kitchenStation.trim() || 'KITCHEN',
         availability_schedule: schedule,
-        external_code: externalCode.trim() || null,
         has_variations: hasVariations,
         has_variation_addons: perVarAddons,
         is_favorite: isFavorite,
@@ -577,8 +572,6 @@ export function ItemEditorSheet({
                   setUnitLabel={setUnitLabel}
                   prepTimeMin={prepTimeMin}
                   setPrepTimeMin={setPrepTimeMin}
-                  externalCode={externalCode}
-                  setExternalCode={setExternalCode}
                   description={description}
                   setDescription={setDescription}
                   imageUrl={imageUrl}
@@ -600,9 +593,9 @@ export function ItemEditorSheet({
                   setContainerRupees={setContainerRupees}
                   containerMode={containerMode}
                   setContainerMode={setContainerMode}
-                  taxGroupId={taxGroupId}
-                  setTaxGroupId={setTaxGroupId}
-                  taxGroups={taxGroups}
+                  gstRateBps={gstRateBps}
+                  setGstRateBps={setGstRateBps}
+                  taxSlabs={taxSlabs}
                   taxInclusiveMode={taxInclusiveMode}
                   setTaxInclusiveMode={setTaxInclusiveMode}
                   hsnCode={hsnCode}

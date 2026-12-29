@@ -13,7 +13,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { getErrorMessage, type FloorSectionDto, type RasavaApiClient } from '@/lib/index';
 import { AREA_NAME_PRESETS, validateSectionName } from './floorplan-utils.ts';
 
@@ -28,8 +27,6 @@ export interface SectionDialogProps {
   onSaved: (section: FloorSectionDto, isNew: boolean) => Promise<void>;
 }
 
-const SERVICE_CHARGE_PRESETS = [2.5, 5, 7.5, 10];
-
 export function SectionDialog({
   api,
   outletId,
@@ -41,9 +38,6 @@ export function SectionDialog({
   onSaved,
 }: SectionDialogProps) {
   const [name, setName] = useState('');
-  const [scEnabled, setScEnabled] = useState(false);
-  const [scPctRaw, setScPctRaw] = useState('5');
-  const [isActive, setIsActive] = useState(true);
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -51,11 +45,6 @@ export function SectionDialog({
   useEffect(() => {
     if (!open) return;
     setName(editing?.name ?? '');
-    setScEnabled(editing?.service_charge_enabled ?? false);
-    setScPctRaw(
-      String(editing ? (editing.service_charge_bps > 0 ? editing.service_charge_bps / 100 : 5) : 5),
-    );
-    setIsActive(editing?.is_active ?? true);
     setTouched(false);
     setServerError(null);
   }, [open, editing]);
@@ -70,10 +59,7 @@ export function SectionDialog({
     ? `An area named "${normalized}" already exists.`
     : null;
   const visibleNameError = touched ? (nameErr ?? duplicateErr) : duplicateErr;
-
-  const scPct = scPctRaw.trim() === '' ? Number.NaN : Number(scPctRaw);
-  const scOutOfRange = scEnabled && (scPct < 0 || scPct > 25 || !Number.isFinite(scPct));
-  const isInvalid = Boolean(nameErr || duplicateErr || scOutOfRange);
+  const isInvalid = Boolean(nameErr || duplicateErr);
 
   const unusedPresets = AREA_NAME_PRESETS.filter(
     (p) => !existingNames.some((n) => n.trim().toLowerCase() === p.toLowerCase()),
@@ -87,15 +73,11 @@ export function SectionDialog({
 
     setBusy(true);
     try {
-      const scBps = scEnabled ? Math.round(Math.min(25, Math.max(0, scPct)) * 100) : 0;
       if (editing) {
         const updated = await api.request<FloorSectionDto>(`/api/v1/sections/${editing.id}`, {
           method: 'PATCH',
           body: JSON.stringify({
             name: normalized,
-            service_charge_enabled: scEnabled,
-            service_charge_bps: scBps,
-            is_active: isActive,
             expected_version: editing.version,
           }),
         });
@@ -105,8 +87,6 @@ export function SectionDialog({
           method: 'POST',
           body: JSON.stringify({
             name: normalized,
-            service_charge_enabled: scEnabled,
-            service_charge_bps: scBps,
             is_active: true,
           }),
         });
@@ -124,9 +104,9 @@ export function SectionDialog({
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{editing ? `Edit Area — ${editing.name}` : 'Add Floor Area'}</DialogTitle>
+          <DialogTitle>{editing ? `Edit Area — ${editing.name}` : 'Add Area'}</DialogTitle>
           <DialogDescription>
-            Organize dining zones such as AC Dining, Rooftop, or Garden.
+            Organize dining zones such as Main Hall, AC Dining, or Rooftop.
           </DialogDescription>
         </DialogHeader>
 
@@ -139,7 +119,7 @@ export function SectionDialog({
           ) : null}
 
           <div className="space-y-2">
-            <Label htmlFor="area-name">Area Name</Label>
+            <Label htmlFor="area-name">Area name</Label>
             <Input
               id="area-name"
               autoFocus
@@ -180,83 +160,16 @@ export function SectionDialog({
             ) : null}
           </div>
 
-          <div className="bg-muted/20 space-y-3 rounded-lg border p-3">
-            <label className="flex cursor-pointer items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium">Area Service Charge</p>
-                <p className="text-muted-foreground text-xs">
-                  Automatically applied to dine-in bills placed in this area.
-                </p>
-              </div>
-              <Switch checked={scEnabled} onCheckedChange={setScEnabled} />
-            </label>
-
-            {scEnabled ? (
-              <div className="space-y-2 border-t pt-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="area-sc-pct" className="text-xs">
-                    Service Charge (%)
-                  </Label>
-                  <Input
-                    id="area-sc-pct"
-                    type="number"
-                    min={0}
-                    max={25}
-                    step="0.5"
-                    value={scPctRaw}
-                    aria-invalid={scOutOfRange}
-                    onChange={(e) => setScPctRaw(e.target.value)}
-                  />
-                  {scOutOfRange ? (
-                    <p className="text-destructive text-xs">
-                      Enter a value between 0% and 25%.
-                    </p>
-                  ) : null}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {SERVICE_CHARGE_PRESETS.map((pct) => (
-                    <Button
-                      key={pct}
-                      type="button"
-                      size="xs"
-                      variant={scPct === pct ? 'default' : 'outline'}
-                      onClick={() => setScPctRaw(String(pct))}
-                    >
-                      {pct}%
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </div>
-
-          {editing ? (
-            <>
-              <label className="bg-muted/20 flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3">
-                <div>
-                  <p className="text-sm font-medium">Active on POS Terminal</p>
-                  <p className="text-muted-foreground text-xs">
-                    Inactive areas stay hidden on POS screens without deleting tables or menu price
-                    overrides.
-                  </p>
-                </div>
-                <Switch checked={isActive} onCheckedChange={setIsActive} />
-              </label>
-
-              {priceOverrideCount > 0 ? (
-                <Alert>
-                  <InfoIcon />
-                  <AlertTitle>
-                    {priceOverrideCount} menu price override{priceOverrideCount === 1 ? '' : 's'}{' '}
-                    linked
-                  </AlertTitle>
-                  <AlertDescription>
-                    Deactivating keeps these area-specific menu prices intact for when you reopen
-                    the area.
-                  </AlertDescription>
-                </Alert>
-              ) : null}
-            </>
+          {editing && priceOverrideCount > 0 ? (
+            <Alert>
+              <InfoIcon />
+              <AlertTitle>
+                {priceOverrideCount} menu price override{priceOverrideCount === 1 ? '' : 's'} linked
+              </AlertTitle>
+              <AlertDescription>
+                Renaming keeps these area-specific menu prices intact.
+              </AlertDescription>
+            </Alert>
           ) : null}
         </form>
 
@@ -271,7 +184,7 @@ export function SectionDialog({
             form="section-editor-form"
             disabled={busy || (isInvalid && touched)}
           >
-            {busy ? 'Saving…' : editing ? 'Save Changes' : 'Create Area'}
+            {busy ? 'Saving…' : editing ? 'Save changes' : 'Create area'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -7,7 +7,6 @@ import {
   LogOutIcon,
   MonitorSmartphoneIcon,
   PackageIcon,
-  PlusIcon,
   ReceiptIcon,
   ScrollTextIcon,
   SettingsIcon,
@@ -191,11 +190,6 @@ export function RasavaAppShell({
         value: o.id,
         name: o.trade_name,
         description: o.outlet_code,
-        logo: (
-          <span className="bg-muted text-foreground flex size-(--control-height-sm) items-center justify-center rounded-(--control-radius-sm)">
-            <StoreIcon className="size-4" />
-          </span>
-        ),
       });
     }
     if (list.length === 0) {
@@ -203,11 +197,6 @@ export function RasavaAppShell({
         value: 'rasava',
         name: 'Rasava Cloud',
         description: 'No outlets yet',
-        logo: (
-          <span className="bg-foreground text-background flex size-(--control-height-sm) items-center justify-center rounded-(--control-radius-sm)">
-            <RasavaLogo className="size-4" />
-          </span>
-        ),
       });
     }
     return list;
@@ -242,12 +231,7 @@ export function RasavaAppShell({
           }}
         >
           {!isAdmin && onAddOutlet ? (
-            <UserMenuItem onSelect={onAddOutlet}>
-              <UserMenuItemIcon>
-                <PlusIcon />
-              </UserMenuItemIcon>
-              Add new outlet
-            </UserMenuItem>
+            <UserMenuItem onSelect={onAddOutlet}>Add new outlet</UserMenuItem>
           ) : null}
         </AppShellWorkspaces>
       </SidebarHeader>

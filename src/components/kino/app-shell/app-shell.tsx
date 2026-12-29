@@ -457,7 +457,7 @@ interface AppShellWorkspace {
   /** Read after the name, such as the plan. */
   description?: string
   /** Its logo, as tall as a small control. */
-  logo: ReactNode
+  logo?: ReactNode
 }
 
 /** What a workspace's or a person's row ends with: it opens a menu. */
@@ -550,7 +550,7 @@ function AppShellWorkspaces({
                 />
               }
             >
-              {current?.logo}
+              {current?.logo ?? null}
               <span
                 data-cut
                 className='hidden min-w-0 truncate font-medium @md/app-shell-header:inline'
@@ -573,9 +573,11 @@ function AppShellWorkspaces({
           <UserMenuTrigger
             render={<SidebarMenuButton size='lg' tooltip={current?.name} />}
           >
-            <span data-slot='app-shell-workspace-logo' className='flex shrink-0'>
-              {current?.logo}
-            </span>
+            {current?.logo ? (
+              <span data-slot='app-shell-workspace-logo' className='flex shrink-0'>
+                {current.logo}
+              </span>
+            ) : null}
             <span className='flex min-w-0 flex-col'>
               <span data-cut className='truncate text-sm leading-4 font-medium'>
                 {current?.name}

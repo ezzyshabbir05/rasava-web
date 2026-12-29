@@ -5,7 +5,7 @@ import { BarList } from '@/components/kino/bar-list';
 import { ChartLegend, ChartTooltip } from '@/components/kino/chart';
 import { DonutChart, DonutChartCentre } from '@/components/kino/donut-chart';
 import { Heatmap, HeatmapChart, HeatmapLegend } from '@/components/kino/heatmap-chart';
-import { Tabs, TabsList, TabsPanel, TabsTab } from '@/components/kino/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -372,15 +372,15 @@ export function TaxesGstr1Tab({
                 </CardDescription>
               </div>
               <TabsList>
-                <TabsTab value="hsn">HSN ({gstr1.hsn.length})</TabsTab>
-                <TabsTab value="b2cs">B2CS ({gstr1.b2cs.length})</TabsTab>
-                <TabsTab value="b2b">B2B ({gstr1.b2b.length})</TabsTab>
-                <TabsTab value="cdn">CDNR ({gstr1.cdnr.length + gstr1.cdnur.length})</TabsTab>
+                <TabsTrigger value="hsn">HSN ({gstr1.hsn.length})</TabsTrigger>
+                <TabsTrigger value="b2cs">B2CS ({gstr1.b2cs.length})</TabsTrigger>
+                <TabsTrigger value="b2b">B2B ({gstr1.b2b.length})</TabsTrigger>
+                <TabsTrigger value="cdn">CDNR ({gstr1.cdnr.length + gstr1.cdnur.length})</TabsTrigger>
               </TabsList>
             </CardHeader>
 
             <CardContent className="p-0">
-              <TabsPanel value="hsn" className="m-0">
+              <TabsContent value="hsn">
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
@@ -421,9 +421,9 @@ export function TaxesGstr1Tab({
                     </TableBody>
                   </Table>
                 </div>
-              </TabsPanel>
+              </TabsContent>
 
-              <TabsPanel value="b2cs" className="m-0">
+              <TabsContent value="b2cs">
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
@@ -456,9 +456,9 @@ export function TaxesGstr1Tab({
                     </TableBody>
                   </Table>
                 </div>
-              </TabsPanel>
+              </TabsContent>
 
-              <TabsPanel value="b2b" className="m-0">
+              <TabsContent value="b2b">
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
@@ -497,9 +497,9 @@ export function TaxesGstr1Tab({
                     </TableBody>
                   </Table>
                 </div>
-              </TabsPanel>
+              </TabsContent>
 
-              <TabsPanel value="cdn" className="m-0">
+              <TabsContent value="cdn">
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
@@ -538,7 +538,7 @@ export function TaxesGstr1Tab({
                     </TableBody>
                   </Table>
                 </div>
-              </TabsPanel>
+              </TabsContent>
             </CardContent>
           </Tabs>
         </Card>

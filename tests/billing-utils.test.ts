@@ -37,9 +37,6 @@ function makeSettings(overrides: Partial<OutletSettingsDto> = {}): OutletSetting
     kot_daily_reset: true,
     kds_warning_minutes: 10,
     kds_overdue_minutes: 20,
-    require_approval_for_cancel: true,
-    require_approval_for_reprint: true,
-    max_self_discount_bps: 1000,
     upi_vpa: 'rasava@okhdfcbank',
     upi_payee_name: 'Rasava Kitchen',
     receipt_header: 'Fresh South Indian',
@@ -109,7 +106,6 @@ test('normalizeLoadedSettings sanitizes corrupted counts, null strings, and casi
     kot_prefix: '  bar ',
     kds_warning_minutes: 25,
     kds_overdue_minutes: 15, // corrupted: smaller than warning
-    max_self_discount_bps: 15000, // corrupted: > 100%
     upi_vpa: '   ',
     upi_payee_name: '  ',
     receipt_header: null as unknown as string,
@@ -123,7 +119,6 @@ test('normalizeLoadedSettings sanitizes corrupted counts, null strings, and casi
   assert.equal(clean.kot_prefix, 'BAR');
   assert.equal(clean.kds_warning_minutes, 25);
   assert.equal(clean.kds_overdue_minutes, 26); // forced > warning
-  assert.equal(clean.max_self_discount_bps, 10_000);
   assert.equal(clean.upi_vpa, null);
   assert.equal(clean.upi_payee_name, null);
   assert.equal(clean.receipt_header, '');
@@ -134,12 +129,10 @@ test('normalizeLoadedSettings sanitizes corrupted counts, null strings, and casi
     makeSettings({
       kds_warning_minutes: Number.NaN,
       kds_overdue_minutes: Number.NaN,
-      max_self_discount_bps: -50,
     }),
   );
   assert.equal(withNaN.kds_warning_minutes, 10);
   assert.equal(withNaN.kds_overdue_minutes, 20);
-  assert.equal(withNaN.max_self_discount_bps, 0);
 });
 
 test('getFinancialYearCode rolls cleanly on IST April 1 midnight and handles Jan FY', () => {
@@ -235,43 +228,37 @@ test('strict numeric parsers and validateKotAndKds enforce KOT, KDS, and discoun
   assert.equal(parseStrictPercent('-1'), null);
 
   assert.match(
-    validateKotAndKds({ kotPrefix: '', kdsWarningMinutes: 10, kdsOverdueMinutes: 20, maxSelfDiscountPct: 10 }).error ?? '',
+    validateKotAndKds({ kotPrefix: '', kdsWarningMinutes: 10, kdsOverdueMinutes: 20 }).error ?? '',
     /required/i,
   );
   assert.match(
-    validateKotAndKds({ kotPrefix: 'KOT 1', kdsWarningMinutes: 10, kdsOverdueMinutes: 20, maxSelfDiscountPct: 10 }).error ?? '',
+    validateKotAndKds({ kotPrefix: 'KOT 1', kdsWarningMinutes: 10, kdsOverdueMinutes: 20 }).error ?? '',
     /letters, numbers/i,
   );
   assert.match(
-    validateKotAndKds({ kotPrefix: 'ABCDEFGHIJKLM', kdsWarningMinutes: 10, kdsOverdueMinutes: 20, maxSelfDiscountPct: 10 }).error ?? '',
+    validateKotAndKds({ kotPrefix: 'ABCDEFGHIJKLM', kdsWarningMinutes: 10, kdsOverdueMinutes: 20 }).error ?? '',
     /1–12/,
   );
   assert.match(
-    validateKotAndKds({ kotPrefix: 'KOT', kdsWarningMinutes: 0, kdsOverdueMinutes: 20, maxSelfDiscountPct: 10 }).error ?? '',
+    validateKotAndKds({ kotPrefix: 'KOT', kdsWarningMinutes: 0, kdsOverdueMinutes: 20 }).error ?? '',
     /warning threshold/i,
   );
   assert.match(
-    validateKotAndKds({ kotPrefix: 'KOT', kdsWarningMinutes: 15, kdsOverdueMinutes: 15, maxSelfDiscountPct: 10 }).error ?? '',
+    validateKotAndKds({ kotPrefix: 'KOT', kdsWarningMinutes: 15, kdsOverdueMinutes: 15 }).error ?? '',
     /strictly greater/i,
   );
   assert.match(
-    validateKotAndKds({ kotPrefix: 'KOT', kdsWarningMinutes: 10, kdsOverdueMinutes: 400, maxSelfDiscountPct: 10 }).error ?? '',
+    validateKotAndKds({ kotPrefix: 'KOT', kdsWarningMinutes: 10, kdsOverdueMinutes: 400 }).error ?? '',
     /overdue threshold/i,
-  );
-  assert.match(
-    validateKotAndKds({ kotPrefix: 'KOT', kdsWarningMinutes: 10, kdsOverdueMinutes: 20, maxSelfDiscountPct: 101 }).error ?? '',
-    /between 0% and 100%/i,
   );
 
   const valid = validateKotAndKds({
     kotPrefix: ' kot-a/1 ',
     kdsWarningMinutes: 10,
     kdsOverdueMinutes: 11,
-    maxSelfDiscountPct: 7.5,
   });
   assert.equal(valid.error, null);
   assert.equal(valid.kotPrefix, 'KOT-A/1');
-  assert.equal(valid.maxSelfDiscountBps, 750);
 });
 
 test('validateUpiAndReceipt & buildUpiUri validate UPI VPA, payee length, and multiline copy', () => {
@@ -371,13 +358,12 @@ test('validateAndPrepareSettingsSave routes errors to exact tab and preserves se
       kot_prefix: ' kit ',
       upi_vpa: ' Pay@ICICI ',
     }),
-    { outletCode: 'OUT-1', fiscalStartMonth: 4, maxSelfDiscountPctInput: 12.5 },
+    { outletCode: 'OUT-1', fiscalStartMonth: 4 },
   );
   assert.equal(ok.error, null);
   assert.equal(ok.payload?.discount_base, 'POST_TAX');
   assert.equal(ok.payload?.kot_prefix, 'KIT');
   assert.equal(ok.payload?.upi_vpa, 'pay@icici');
-  assert.equal(ok.payload?.max_self_discount_bps, 1250);
 });
 
 test('collectComplianceAdvisories detects GSTIN, composition, UPI QR, and Cloud Kitchen mismatches', () => {
@@ -551,7 +537,6 @@ test('toggleMinimumOneItem & dirty-check helpers guard last tender and ignore fo
   );
   // Real change triggers dirty
   assert.equal(haveSettingsChanged(makeSettings({ kot_daily_reset: false }), base), true);
-  assert.equal(haveSettingsChanged(makeSettings({ max_self_discount_bps: 500 }), base), true);
   assert.equal(haveSettingsChanged(null, base), false);
   for (const fieldPatch of [
     { gst_registration_type: 'COMPOSITION' },
@@ -561,8 +546,6 @@ test('toggleMinimumOneItem & dirty-check helpers guard last tender and ignore fo
     { invoice_number_template: 'POS/{YY}/{SEQ:4}' },
     { kds_warning_minutes: 12 },
     { kds_overdue_minutes: 25 },
-    { require_approval_for_cancel: false },
-    { require_approval_for_reprint: false },
     { upi_payee_name: 'New Name' },
     { receipt_header: 'Updated header' },
     { print_upi_qr: false },

@@ -24,10 +24,7 @@ import {
   ChartXAxis,
   ChartYAxis,
 } from '@/components/kino/chart';
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from '@/components/kino/segmented-control';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -666,17 +663,22 @@ export function OutletOverviewPage({
           <span className="text-muted-foreground hidden text-xs tabular-nums sm:inline">
             Updated {updatedAt}
           </span>
-          <SegmentedControl
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
             aria-label="Overview date range"
             value={range}
-            onValueChange={(next) => setRange(next as OverviewRangePreset)}
+            onValueChange={(next) => {
+              if (next) setRange(next as OverviewRangePreset);
+            }}
           >
             {RANGE_OPTIONS.map((opt) => (
-              <SegmentedControlItem key={opt.value} value={opt.value}>
+              <ToggleGroupItem key={opt.value} value={opt.value}>
                 {opt.label}
-              </SegmentedControlItem>
+              </ToggleGroupItem>
             ))}
-          </SegmentedControl>
+          </ToggleGroup>
         </div>
       </div>
 

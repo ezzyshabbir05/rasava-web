@@ -20,7 +20,7 @@ export function ThermalReceiptPreview({
 }) {
   const invoiceEval = evaluateInvoiceTemplate(settings.invoice_number_template, {
     outletCode: outlet.outlet_code,
-    fiscalStartMonth: outlet.fiscal_year_start_month,
+    fiscalStartMonth: 4,
   });
   const invoiceNo = invoiceEval.preview || 'INV/26-27/00001';
   const kotSample = `${(settings.kot_prefix || 'KOT').trim().toUpperCase()}-014`;

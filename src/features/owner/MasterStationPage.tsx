@@ -391,7 +391,6 @@ export function MasterStationPage({
               station: {
                 ...prev.station,
                 status: 'REVOKED',
-                revoked_at: new Date().toISOString(),
               },
             }
           : prev,
@@ -495,11 +494,6 @@ export function MasterStationPage({
               {!readiness.license_active ? (
                 <Button variant="outline" size="sm" onClick={() => onNavigate('owner-license')}>
                   View billing
-                </Button>
-              ) : null}
-              {readiness.active_staff_count < 1 ? (
-                <Button variant="outline" size="sm" onClick={() => onNavigate('owner-staff')}>
-                  Manage staff
                 </Button>
               ) : null}
               {!readiness.setup_completed ? (

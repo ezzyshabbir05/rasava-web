@@ -31,8 +31,6 @@ export interface UserProfile {
 export interface CreateRestaurantCredentials {
   email: string;
   temp_password: string;
-  staff_username: string;
-  staff_password: string;
 }
 
 export interface CreateRestaurantResponse {
@@ -57,7 +55,6 @@ export interface PlanDto {
   name: string;
   description: string;
   price_minor: number;
-  is_tax_applicable: boolean;
   gst_rate_bps: number;
   duration_days: number;
   grace_days: number;
@@ -122,7 +119,6 @@ export interface OutletDto {
   legal_name: string;
   outlet_type: OutletType;
   setup_completed_at: string | null;
-  setup_step: number;
   gstin: string | null;
   gst_state_code: string | null;
   pan_number: string | null;
@@ -134,8 +130,6 @@ export interface OutletDto {
   pincode: string;
   phone: string;
   email: string | null;
-  timezone: string;
-  fiscal_year_start_month: number;
   day_cutoff_hour: number;
   is_active: boolean;
   master_station_code: string;
@@ -143,16 +137,6 @@ export interface OutletDto {
   license: LicenseSummary;
   readiness?: OutletReadiness;
   created_at: string;
-}
-
-export interface HoOverviewDto {
-  total_outlets: number;
-  active_licenses: number;
-  setup_pending_outlets: number;
-  live_master_stations: number;
-  total_staff: number;
-  total_menu_items: number;
-  outlets: OutletDto[];
 }
 
 export interface OutletChannelConfigDto {
@@ -186,8 +170,6 @@ export interface MasterStationDto {
   last_ip: string | null;
   last_seen_at: string | null;
   paired_at: string | null;
-  revoked_at: string | null;
-  revoked_reason: string | null;
 }
 
 export interface MasterStationEventDto extends Record<string, unknown> {
@@ -372,22 +354,40 @@ export interface AuditLogDto {
   created_at: string;
 }
 
+export interface PermissionDef {
+  code: string;
+  category: string;
+  label: string;
+  description: string;
+  is_dangerous: boolean;
+}
+
+export interface PermissionRegistryResponse {
+  permissions: PermissionDef[];
+}
+
 export interface RoleDto {
   id: string;
   name: string;
   description: string;
-  is_super_role: boolean;
+  is_owner_role: boolean;
+  permissions: string[];
+  max_discount_bps: number;
+  max_void_minor: number;
+  member_count: number;
+  version: number;
 }
 
 export interface StaffDto extends Record<string, unknown> {
   id: string;
+  outlet_id: string;
+  role_id: string;
+  role_name: string;
   username: string;
   full_name: string;
   phone: string | null;
-  role_id: string;
-  role_name: string;
-  outlet_ids: string[];
   is_active: boolean;
+  version: number;
 }
 
 export interface OutletSettingsDto {
@@ -401,9 +401,6 @@ export interface OutletSettingsDto {
   kot_daily_reset: boolean;
   kds_warning_minutes: number;
   kds_overdue_minutes: number;
-  require_approval_for_cancel: boolean;
-  require_approval_for_reprint: boolean;
-  max_self_discount_bps: number;
   upi_vpa: string | null;
   upi_payee_name: string | null;
   receipt_header: string;
@@ -412,14 +409,6 @@ export interface OutletSettingsDto {
   auto_print_kot: boolean;
   auto_print_bill: boolean;
   version: number;
-}
-
-export interface TaxGroupDto {
-  id: string;
-  name: string;
-  tax_regime: string;
-  is_inclusive: boolean;
-  is_default: boolean;
 }
 
 export interface MenuScheduleWindow {
@@ -504,12 +493,11 @@ export interface MenuItemDto extends Record<string, unknown> {
   base_price_minor: number;
   packing_charge_minor: number;
   packing_charge_mode: 'PER_ITEM' | 'FLAT';
-  tax_group_id: string | null;
+  gst_rate_bps: number;
   is_tax_inclusive: boolean | null;
   hsn_sac_code: string | null;
   kitchen_station: string;
   availability_schedule: MenuScheduleDto | null;
-  external_code: string | null;
   has_variations: boolean;
   has_variation_addons: boolean;
   is_favorite: boolean;
@@ -528,10 +516,9 @@ export interface ItemVariationDto {
   menu_item_id: string;
   name: string;
   short_code: string | null;
-  sku: string | null;
   price_minor: number;
   packing_charge_minor: number | null;
-  tax_group_id: string | null;
+  gst_rate_bps: number | null;
   kitchen_station: string | null;
   is_default: boolean;
   is_available: boolean;
@@ -631,9 +618,9 @@ export interface FloorSectionDto {
 export interface DiningTableDto extends Record<string, unknown> {
   id: string;
   outlet_id: string;
-  section_id: string;
+  section_id: string | null;
   table_code: string;
-  seat_capacity: number;
+  seat_capacity: number | null;
   display_order: number;
   is_active: boolean;
   version: number;
@@ -942,4 +929,29 @@ export interface HoReportsSummaryResponse {
     bill_count: number;
     gross_sales_minor: number;
   }>;
+}
+
+export interface TaxComponentShareDto {
+  code: string;
+  name: string;
+  share_bps: number;
+}
+
+export interface TaxSlabDto {
+  code: string;
+  label: string;
+  rate_bps: number;
+  cess_bps: number;
+  components: TaxComponentShareDto[];
+  is_default: boolean;
+  effective_from: string | null;
+  effective_to: string | null;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface PlatformRulesResponse {
+  version: number;
+  tax_slabs: TaxSlabDto[];
+  rules: Record<string, unknown>;
 }

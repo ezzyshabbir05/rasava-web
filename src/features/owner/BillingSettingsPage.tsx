@@ -78,7 +78,7 @@ import {
   type OutletPaymentMethodConfigDto,
   type OutletSettingsDto,
   type RasavaApiClient,
-  type TaxGroupDto,
+  usePlatformRules,
 } from '@/lib/index';
 import type { WebRouteId } from '@/lib/navigation';
 import {
@@ -94,7 +94,6 @@ import {
   MAX_KOT_PREFIX_LENGTH,
   MAX_RECEIPT_LINE_LENGTH,
   normalizeLoadedSettings,
-  parseStrictPercent,
   parseStrictPositiveInt,
   ROUNDING_MODE_OPTIONS,
   TAX_PRICING_OPTIONS,
@@ -108,9 +107,6 @@ import { ThermalReceiptPreview } from './billing/ThermalReceiptPreview';
 type BillingTabId = 'gst' | 'operations' | 'receipts' | 'tenders';
 
 const INT_FMT: Intl.NumberFormatOptions = { maximumFractionDigits: 0 };
-const PCT_FMT: Intl.NumberFormatOptions = { style: 'percent', maximumFractionDigits: 1 };
-
-const DISCOUNT_PRESET_PCTS = [0, 5, 10, 20, 100];
 
 const MONTH_NAMES = [
   'Jan',
@@ -133,10 +129,9 @@ function BillingSettingsSkeleton() {
       <Card className="gap-0 overflow-hidden py-0">
         <KpiStrip
           loading
-          columns={4}
+          columns={3}
           metrics={[
             { id: 'v', label: 'Sync Version', value: 0 },
-            { id: 'd', label: 'Self-Discount Cap', value: 0 },
             { id: 'c', label: 'Order Channels', value: 0 },
             { id: 'p', label: 'Payment Tenders', value: 0 },
           ]}
@@ -177,9 +172,9 @@ export function BillingSettingsPage({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const { taxSlabs, defaultSacCode } = usePlatformRules(api);
   const [savedSettings, setSavedSettings] = useState<OutletSettingsDto | null>(null);
   const [draft, setDraft] = useState<OutletSettingsDto | null>(null);
-  const [taxGroups, setTaxGroups] = useState<TaxGroupDto[]>([]);
 
   const [savedChannels, setSavedChannels] = useState<OutletChannelConfigDto[]>([]);
   const [channels, setChannels] = useState<OutletChannelConfigDto[]>([]);
@@ -190,7 +185,6 @@ export function BillingSettingsPage({
   // Controlled numeric string inputs so intermediate edits never get eaten mid-typing
   const [kdsWarnText, setKdsWarnText] = useState('10');
   const [kdsOverdueText, setKdsOverdueText] = useState('20');
-  const [maxDiscountPctText, setMaxDiscountPctText] = useState('0');
 
   const [busySettings, setBusySettings] = useState(false);
   const [busyChannels, setBusyChannels] = useState(false);
@@ -205,7 +199,6 @@ export function BillingSettingsPage({
     setDraft(normalized);
     setKdsWarnText(String(normalized.kds_warning_minutes));
     setKdsOverdueText(String(normalized.kds_overdue_minutes));
-    setMaxDiscountPctText(String(Number((normalized.max_self_discount_bps / 100).toFixed(2))));
   }
 
   const load = useCallback(
@@ -226,13 +219,10 @@ export function BillingSettingsPage({
       setSaveError(null);
 
       try {
-        const [rawSettings, taxGroupList, channelList, paymentList] = await Promise.all([
+        const [rawSettings, channelList, paymentList] = await Promise.all([
           api.request<OutletSettingsDto>(`/api/v1/outlets/${outletId}/settings`, {
             signal: controller.signal,
           }),
-          api
-            .request<TaxGroupDto[]>('/api/v1/tax-groups', { signal: controller.signal })
-            .catch(() => [] as TaxGroupDto[]),
           api.request<OutletChannelConfigDto[]>(`/api/v1/outlets/${outletId}/channels`, {
             signal: controller.signal,
           }),
@@ -248,10 +238,6 @@ export function BillingSettingsPage({
 
         const sortedChannels = [...channelList].sort((a, b) => a.display_order - b.display_order);
         const sortedPayments = [...paymentList].sort((a, b) => a.display_order - b.display_order);
-        const sortedTaxGroups = [...taxGroupList].sort(
-          (a, b) => Number(b.is_default) - Number(a.is_default) || a.name.localeCompare(b.name),
-        );
-        setTaxGroups(sortedTaxGroups);
         setSavedChannels(sortedChannels);
         setChannels(sortedChannels);
         setSavedPaymentMethods(sortedPayments);
@@ -273,7 +259,6 @@ export function BillingSettingsPage({
   useEffect(() => {
     setSavedSettings(null);
     setDraft(null);
-    setTaxGroups([]);
     setSavedChannels([]);
     setChannels([]);
     setSavedPaymentMethods([]);
@@ -290,7 +275,6 @@ export function BillingSettingsPage({
   // Derived numeric interpretations of controlled inputs for real-time validation & dirty detection
   const parsedWarn = parseStrictPositiveInt(kdsWarnText);
   const parsedOverdue = parseStrictPositiveInt(kdsOverdueText);
-  const parsedMaxPct = parseStrictPercent(maxDiscountPctText);
 
   const effectiveDraft = useMemo<OutletSettingsDto | null>(() => {
     if (!draft) return null;
@@ -298,9 +282,8 @@ export function BillingSettingsPage({
       ...draft,
       kds_warning_minutes: parsedWarn ?? Number.NaN,
       kds_overdue_minutes: parsedOverdue ?? Number.NaN,
-      max_self_discount_bps: parsedMaxPct !== null ? Math.round(parsedMaxPct * 100) : Number.NaN,
     };
-  }, [draft, parsedWarn, parsedOverdue, parsedMaxPct]);
+  }, [draft, parsedWarn, parsedOverdue]);
 
   const settingsDirty = useMemo(
     () => haveSettingsChanged(effectiveDraft, savedSettings),
@@ -331,7 +314,7 @@ export function BillingSettingsPage({
     }
     return evaluateInvoiceTemplate(draft.invoice_number_template, {
       outletCode: outlet.outlet_code,
-      fiscalStartMonth: outlet.fiscal_year_start_month,
+      fiscalStartMonth: 4,
     });
   }, [draft, outlet]);
 
@@ -339,16 +322,12 @@ export function BillingSettingsPage({
     if (!draft) return null;
     if (parsedWarn === null) return 'KDS warning threshold must be a positive whole number.';
     if (parsedOverdue === null) return 'KDS overdue threshold must be a positive whole number.';
-    if (parsedMaxPct === null) {
-      return 'Cashier self-discount cap must be between 0% and 100% (up to 2 decimal places).';
-    }
     return validateKotAndKds({
       kotPrefix: draft.kot_prefix,
       kdsWarningMinutes: parsedWarn,
       kdsOverdueMinutes: parsedOverdue,
-      maxSelfDiscountPct: parsedMaxPct,
     }).error;
-  }, [draft, parsedWarn, parsedOverdue, parsedMaxPct]);
+  }, [draft, parsedWarn, parsedOverdue]);
 
   const receiptInlineError = useMemo(() => {
     if (!draft) return null;
@@ -383,9 +362,6 @@ export function BillingSettingsPage({
 
   const kpiMetrics = useMemo<KpiMetric[]>(() => {
     const version = savedSettings?.version ?? 0;
-    const capBps = effectiveDraft && Number.isFinite(effectiveDraft.max_self_discount_bps)
-      ? effectiveDraft.max_self_discount_bps
-      : (savedSettings?.max_self_discount_bps ?? 0);
 
     return [
       {
@@ -394,16 +370,6 @@ export function BillingSettingsPage({
         value: version,
         format: INT_FMT,
         subtitle: settingsDirty ? 'Unsaved local edits' : 'Synced to Master Station',
-      },
-      {
-        id: 'discount-cap',
-        label: 'Self-Discount Cap',
-        value: capBps / 10_000,
-        format: PCT_FMT,
-        subtitle:
-          capBps === 0
-            ? 'All discounts need manager approval'
-            : 'Above cap needs manager approval',
       },
       {
         id: 'channels',
@@ -473,11 +439,6 @@ export function BillingSettingsPage({
       setActiveTab('operations');
       return false;
     }
-    if (parsedMaxPct === null) {
-      setSaveError('Cashier self-discount cap must be between 0% and 100%.');
-      setActiveTab('operations');
-      return false;
-    }
 
     const prepared = validateAndPrepareSettingsSave(
       {
@@ -487,8 +448,7 @@ export function BillingSettingsPage({
       },
       {
         outletCode: outlet.outlet_code,
-        fiscalStartMonth: outlet.fiscal_year_start_month,
-        maxSelfDiscountPctInput: parsedMaxPct,
+        fiscalStartMonth: 4,
       },
     );
 
@@ -628,7 +588,7 @@ export function BillingSettingsPage({
   const gstTabHasError = Boolean(invoiceEval.error);
   const opsTabHasError = Boolean(opsInlineError);
   const receiptsTabHasError = Boolean(receiptInlineError);
-  const fyLabel = MONTH_NAMES[(outlet.fiscal_year_start_month - 1 + 12) % 12] ?? 'Apr';
+  const fyLabel = MONTH_NAMES[3] ?? 'Apr';
 
   return (
     <div className="space-y-6">
@@ -740,7 +700,7 @@ export function BillingSettingsPage({
       ) : (
         <>
           <Card className="gap-0 overflow-hidden py-0">
-            <KpiStrip metrics={kpiMetrics} loading={loading} columns={4} />
+            <KpiStrip metrics={kpiMetrics} loading={loading} columns={3} />
           </Card>
 
           {complianceAdvisories.length > 0 ? (
@@ -996,57 +956,69 @@ export function BillingSettingsPage({
                   </CardContent>
                 </Card>
 
-                {/* Active Tax Groups */}
+                {/* Active Platform Tax Slabs */}
                 <Card className="gap-0 overflow-hidden py-0">
                   <CardHeader className="border-b px-5 py-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <CardTitle className="text-base">Configured Tax Slabs</CardTitle>
+                        <CardTitle className="text-base">Platform GST Slabs</CardTitle>
                         <CardDescription className="text-xs">
-                          Assigned per dish or category in Outlet Menu. Fallback restaurant SAC:
-                          996331.
+                          Assigned per dish in Outlet Menu. Fallback restaurant SAC:{' '}
+                          {defaultSacCode}.
                         </CardDescription>
                       </div>
                       <Badge variant="secondary" className="tabular-nums">
-                        {taxGroups.length} slab{taxGroups.length === 1 ? '' : 's'}
+                        {taxSlabs.length} slab{taxSlabs.length === 1 ? '' : 's'}
                       </Badge>
                     </div>
                   </CardHeader>
                   <CardContent className="p-0">
-                    {taxGroups.length === 0 ? (
+                    {taxSlabs.length === 0 ? (
                       <div className="text-muted-foreground px-5 py-6 text-sm">
-                        No tax slabs returned. Configure default GST groups at tenant level or
-                        assign per-item slabs from Outlet Menu.
+                        No active tax slabs returned from platform rules.
                       </div>
                     ) : (
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            <TableHead className="pl-5">Tax Group</TableHead>
-                            <TableHead>Regime</TableHead>
-                            <TableHead>Pricing Behavior</TableHead>
+                            <TableHead className="pl-5">Slab</TableHead>
+                            <TableHead>Total Rate</TableHead>
+                            <TableHead>Component Split</TableHead>
                             <TableHead className="pr-5 text-right">Default</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {taxGroups.map((tg) => (
-                            <TableRow key={tg.id}>
-                              <TableCell className="pl-5 font-medium">{tg.name}</TableCell>
-                              <TableCell>
-                                <Badge variant="outline">{formatTokenLabel(tg.tax_regime)}</Badge>
-                              </TableCell>
-                              <TableCell className="text-muted-foreground text-sm">
-                                {tg.is_inclusive ? 'Inclusive in item price' : 'Added on item price'}
-                              </TableCell>
-                              <TableCell className="pr-5 text-right">
-                                {tg.is_default ? (
-                                  <Badge variant="default">Default</Badge>
-                                ) : (
-                                  <span className="text-muted-foreground text-xs">—</span>
-                                )}
-                              </TableCell>
-                            </TableRow>
-                          ))}
+                          {taxSlabs.map((slab) => {
+                            const splitSummary =
+                              slab.components.length === 0
+                                ? 'Exempt'
+                                : slab.components
+                                    .map((c) => {
+                                      const cPct = Number(
+                                        ((slab.rate_bps * c.share_bps) / 10_000 / 100).toFixed(2),
+                                      );
+                                      return `${cPct}% ${c.name}`;
+                                    })
+                                    .join(' + ');
+                            return (
+                              <TableRow key={slab.code}>
+                                <TableCell className="pl-5 font-medium">{slab.label}</TableCell>
+                                <TableCell className="tabular-nums">
+                                  <Badge variant="outline">{slab.rate_bps / 100}%</Badge>
+                                </TableCell>
+                                <TableCell className="text-muted-foreground text-sm">
+                                  {splitSummary}
+                                </TableCell>
+                                <TableCell className="pr-5 text-right">
+                                  {slab.is_default ? (
+                                    <Badge variant="default">Default</Badge>
+                                  ) : (
+                                    <span className="text-muted-foreground text-xs">—</span>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
                         </TableBody>
                       </Table>
                     )}
@@ -1210,86 +1182,10 @@ export function BillingSettingsPage({
                         </div>
                       ) : null}
 
-                      <Separator />
-
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <Label htmlFor="max-self-discount">
-                            Cashier Self-Discount Limit (%)
-                          </Label>
-                          <span className="text-muted-foreground text-xs tabular-nums">
-                            {parsedMaxPct !== null
-                              ? `${Math.round(parsedMaxPct * 100)} bps`
-                              : 'Invalid %'}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Input
-                            id="max-self-discount"
-                            inputMode="decimal"
-                            value={maxDiscountPctText}
-                            onChange={(e) => setMaxDiscountPctText(e.target.value)}
-                            className="w-28 font-mono tabular-nums"
-                            aria-invalid={parsedMaxPct === null}
-                          />
-                          <div className="flex flex-wrap items-center gap-1">
-                            {DISCOUNT_PRESET_PCTS.map((pct) => (
-                              <Button
-                                key={pct}
-                                type="button"
-                                size="xs"
-                                variant={
-                                  parsedMaxPct !== null && Math.abs(parsedMaxPct - pct) < 0.001
-                                    ? 'secondary'
-                                    : 'outline'
-                                }
-                                onClick={() => setMaxDiscountPctText(String(pct))}
-                              >
-                                {pct}%
-                              </Button>
-                            ))}
-                          </div>
-                        </div>
-                        <p className="text-muted-foreground text-xs">
-                          Set to 0% to require Manager approval for every bill discount.
-                        </p>
-                      </div>
-
-                      <Separator />
-
-                      <label className="flex cursor-pointer items-center justify-between gap-4">
-                        <div>
-                          <p className="text-sm font-medium">
-                            Manager Approval to Cancel Bill / KOT
-                          </p>
-                          <p className="text-muted-foreground text-xs">
-                            Cashiers cannot void fired items or bills without manager authorization.
-                          </p>
-                        </div>
-                        <Switch
-                          checked={draft.require_approval_for_cancel}
-                          onCheckedChange={(checked) =>
-                            setDraft({ ...draft, require_approval_for_cancel: checked })
-                          }
-                        />
-                      </label>
-
-                      <label className="flex cursor-pointer items-center justify-between gap-4">
-                        <div>
-                          <p className="text-sm font-medium">
-                            Manager Approval to Reprint Bills
-                          </p>
-                          <p className="text-muted-foreground text-xs">
-                            Prevents unauthorized duplicate invoice copies at billing counters.
-                          </p>
-                        </div>
-                        <Switch
-                          checked={draft.require_approval_for_reprint}
-                          onCheckedChange={(checked) =>
-                            setDraft({ ...draft, require_approval_for_reprint: checked })
-                          }
-                        />
-                      </label>
+                      <p className="text-muted-foreground text-xs">
+                        Discount, void, refund, and reprint approvals are controlled per role in
+                        Staff &amp; Roles.
+                      </p>
                     </CardContent>
                   </Card>
                 </div>

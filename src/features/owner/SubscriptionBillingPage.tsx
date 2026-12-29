@@ -387,7 +387,7 @@ export function SubscriptionBillingPage({
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {activePlans.map((plan) => {
                 const isCurrent = license.plan_id === plan.id;
-                const gstPercent = plan.is_tax_applicable ? plan.gst_rate_bps / 100 : 0;
+                const gstPercent = plan.gst_rate_bps / 100;
                 const nextValidUntil =
                   license.status === 'ACTIVE' || license.status === 'GRACE_PERIOD'
                     ? previewNewValidUntil(license.valid_until, license.status, plan.duration_days)
@@ -424,7 +424,7 @@ export function SubscriptionBillingPage({
                         </span>
                       </div>
                       <p className="text-muted-foreground text-xs tabular-nums">
-                        {plan.is_tax_applicable ? `+ ${gstPercent}% GST` : 'Tax exempt'}
+                        {gstPercent > 0 ? `+ ${gstPercent}% GST` : 'Tax exempt'}
                       </p>
                       {nextValidUntil ? (
                         <p className="text-muted-foreground text-xs tabular-nums">

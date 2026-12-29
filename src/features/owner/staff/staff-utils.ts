@@ -1,4 +1,4 @@
-import type { RoleDto, StaffDto } from '@/lib/index';
+import type { PermissionDef, RoleDto, StaffDto } from '@/lib/types';
 
 export const FULL_NAME_MIN_LENGTH = 2;
 export const FULL_NAME_MAX_LENGTH = 100;
@@ -10,43 +10,13 @@ export const PHONE_ALLOWED_REGEX = /^[+\d\s().-]+$/;
 
 export type StaffStatusFilter = 'all' | 'active' | 'inactive';
 
-export interface StaffCreateInput {
-  fullName: string;
-  username: string;
-  phone?: string;
-  roleId: string;
-  password: string;
-  outletIds: readonly string[];
-  availableRolesCount: number;
-  existingStaff: readonly Pick<StaffDto, 'id' | 'username'>[];
-}
-
-export interface NormalizedStaffCreatePayload {
-  fullName: string;
-  username: string;
-  phone: string | undefined;
-  roleId: string;
-  password: string;
-  outletIds: string[];
-}
-
-/**
- * Normalizes a staff username input by trimming whitespace and stripping any
- * accidental leading `@` prefixes (since UI displays `@username`).
- */
 export function normalizeUsername(raw: string): string {
   return raw.trim().replace(/^@+/, '');
 }
 
-/**
- * Validates a raw username string (normalization applied internally) and returns
- * a human-readable error message, or null when valid.
- */
 export function validateUsername(raw: string): string | null {
   const normalized = normalizeUsername(raw);
-  if (!normalized) {
-    return 'Username is required.';
-  }
+  if (!normalized) return 'Username is required.';
   if (normalized.length < USERNAME_MIN_LENGTH || normalized.length > USERNAME_MAX_LENGTH) {
     return `Username must be between ${USERNAME_MIN_LENGTH} and ${USERNAME_MAX_LENGTH} characters.`;
   }
@@ -56,50 +26,46 @@ export function validateUsername(raw: string): string | null {
   return null;
 }
 
-/**
- * Validates a staff password on creation or password reset. Rejects leading or
- * trailing spaces explicitly so credentials match what the user typed.
- */
 export function validateStaffPassword(raw: string): string | null {
-  if (!raw) {
-    return 'Password is required.';
-  }
-  if (raw !== raw.trim()) {
-    return 'Password cannot start or end with spaces.';
-  }
+  if (!raw) return 'Password is required.';
+  if (raw !== raw.trim()) return 'Password cannot start or end with spaces.';
   if (raw.length < PASSWORD_MIN_LENGTH) {
     return `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`;
   }
   return null;
 }
 
-/**
- * Validates optional phone numbers: allows blank, otherwise requires valid phone
- * punctuation and at least 7 digits.
- */
 export function validateOptionalPhone(raw?: string): string | null {
   const trimmed = (raw ?? '').trim();
   if (!trimmed) return null;
-  if (!PHONE_ALLOWED_REGEX.test(trimmed)) {
-    return 'Phone number contains invalid characters.';
-  }
+  if (!PHONE_ALLOWED_REGEX.test(trimmed)) return 'Phone number contains invalid characters.';
   const digitCount = trimmed.replace(/\D/g, '').length;
-  if (digitCount < 7 || digitCount > 15) {
-    return 'Phone number must contain between 7 and 15 digits.';
-  }
+  if (digitCount < 7 || digitCount > 15) return 'Phone number must contain between 7 and 15 digits.';
   return null;
 }
 
-/**
- * Validates and normalizes the payload for creating a new staff account, including
- * case-insensitive duplicate-username detection against known brand/outlet staff.
- */
-export function validateStaffCreate(input: StaffCreateInput): {
+export function validateStaffMemberForm(input: {
+  isEdit: boolean;
+  outletId: string;
+  roleId: string;
+  fullName: string;
+  username: string;
+  phone?: string;
+  password: string;
+  existingOutletStaff: readonly Pick<StaffDto, 'id' | 'outlet_id' | 'username'>[];
+}): {
   error: string | null;
-  normalized?: NormalizedStaffCreatePayload;
+  normalized?: {
+    outletId: string;
+    roleId: string;
+    fullName: string;
+    username: string;
+    phone: string | undefined;
+    password: string | undefined;
+  };
 } {
-  if (input.availableRolesCount <= 0) {
-    return { error: 'No staff roles are available yet. Refresh and try again.' };
+  if (!input.outletId) {
+    return { error: 'Select an outlet first.' };
   }
 
   const cleanFullName = input.fullName.trim();
@@ -111,175 +77,45 @@ export function validateStaffCreate(input: StaffCreateInput): {
   }
 
   const cleanUsername = normalizeUsername(input.username);
-  const usernameError = validateUsername(cleanUsername);
-  if (usernameError) {
-    return { error: usernameError };
-  }
-
-  const duplicate = input.existingStaff.some(
-    (member) => normalizeUsername(member.username).toLowerCase() === cleanUsername.toLowerCase(),
-  );
-  if (duplicate) {
-    return { error: `Username @${cleanUsername} already exists.` };
+  if (!input.isEdit) {
+    const usernameError = validateUsername(cleanUsername);
+    if (usernameError) return { error: usernameError };
+    const dup = input.existingOutletStaff.some(
+      (s) =>
+        s.outlet_id === input.outletId &&
+        normalizeUsername(s.username).toLowerCase() === cleanUsername.toLowerCase(),
+    );
+    if (dup) return { error: `Username @${cleanUsername} already exists in this outlet.` };
   }
 
   const phoneError = validateOptionalPhone(input.phone);
-  if (phoneError) {
-    return { error: phoneError };
-  }
+  if (phoneError) return { error: phoneError };
   const cleanPhone = input.phone?.trim() ? input.phone.trim() : undefined;
 
+  let cleanPassword: string | undefined;
+  if (!input.isEdit || input.password.length > 0) {
+    const pwErr = validateStaffPassword(input.password);
+    if (pwErr) return { error: pwErr };
+    cleanPassword = input.password;
+  }
+
   if (!input.roleId) {
-    return { error: 'Select a staff role.' };
-  }
-
-  const passwordError = validateStaffPassword(input.password);
-  if (passwordError) {
-    return { error: passwordError };
-  }
-
-  const uniqueOutlets = Array.from(new Set(input.outletIds.filter(Boolean)));
-  if (uniqueOutlets.length === 0) {
-    return { error: 'Assign at least one outlet.' };
+    return { error: 'Select a role.' };
   }
 
   return {
     error: null,
     normalized: {
+      outletId: input.outletId,
+      roleId: input.roleId,
       fullName: cleanFullName,
       username: cleanUsername,
       phone: cleanPhone,
-      roleId: input.roleId,
-      password: input.password,
-      outletIds: uniqueOutlets,
+      password: cleanPassword,
     },
   };
 }
 
-/**
- * Computes active staff counts per outlet ID, deduplicating each staff member's
- * outlet list so malformed duplicate entries cannot inflate counts.
- */
-export function computeActiveCountByOutlet(
-  staffList: readonly Pick<StaffDto, 'is_active' | 'outlet_ids'>[],
-): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const member of staffList) {
-    if (!member.is_active) continue;
-    const uniqueOutlets = new Set(member.outlet_ids.filter(Boolean));
-    for (const oid of uniqueOutlets) {
-      counts.set(oid, (counts.get(oid) ?? 0) + 1);
-    }
-  }
-  return counts;
-}
-
-/**
- * Returns true when `staffRow` is active, assigned to `outletId`, and is the
- * sole active staff member on that outlet.
- */
-export function isLastActiveForOutlet(
-  staffRow: Pick<StaffDto, 'is_active' | 'outlet_ids'>,
-  outletId: string | null | undefined,
-  activeCountByOutlet: ReadonlyMap<string, number>,
-): boolean {
-  if (!staffRow.is_active || !outletId) return false;
-  return (
-    staffRow.outlet_ids.includes(outletId) && (activeCountByOutlet.get(outletId) ?? 0) <= 1
-  );
-}
-
-/**
- * Lists every unique outlet ID for which disabling or deleting `staffRow` would
- * leave zero active staff accounts.
- */
-export function getBlockingOutletIds(
-  staffRow: Pick<StaffDto, 'is_active' | 'outlet_ids'>,
-  activeCountByOutlet: ReadonlyMap<string, number>,
-): string[] {
-  if (!staffRow.is_active) return [];
-  const uniqueOutlets = Array.from(new Set(staffRow.outlet_ids.filter(Boolean)));
-  return uniqueOutlets.filter((oid) => (activeCountByOutlet.get(oid) ?? 0) <= 1);
-}
-
-/**
- * Checks whether `staffRow` can be quickly unassigned from `targetOutletId`.
- */
-export function canUnassignStaffFromOutlet(
-  staffRow: Pick<StaffDto, 'is_active' | 'outlet_ids'>,
-  targetOutletId: string,
-  activeCountByOutlet: ReadonlyMap<string, number>,
-): { allowed: boolean; reason: string | null } {
-  const uniqueOutlets = Array.from(new Set(staffRow.outlet_ids.filter(Boolean)));
-  if (!uniqueOutlets.includes(targetOutletId)) {
-    return { allowed: false, reason: 'Staff account is not assigned to this outlet.' };
-  }
-  if (uniqueOutlets.length <= 1) {
-    return {
-      allowed: false,
-      reason: 'Staff must stay assigned to at least one outlet. Delete or reassign first.',
-    };
-  }
-  if (isLastActiveForOutlet(staffRow, targetOutletId, activeCountByOutlet)) {
-    return {
-      allowed: false,
-      reason: 'Cannot remove the last active staff account from this outlet.',
-    };
-  }
-  return { allowed: true, reason: null };
-}
-
-/**
- * Validates saving a modified outlet list for `staffRow`, preventing removal from
- * any outlet where the staff member is the last active account.
- */
-export function validateOutletAssignmentSave(
-  staffRow: Pick<StaffDto, 'is_active' | 'outlet_ids'>,
-  nextOutletIds: readonly string[],
-  activeCountByOutlet: ReadonlyMap<string, number>,
-): {
-  ok: boolean;
-  normalizedOutletIds: string[];
-  blockedRemovedOutletIds: string[];
-  reason: string | null;
-} {
-  const normalizedOutletIds = Array.from(new Set(nextOutletIds.filter(Boolean)));
-  if (normalizedOutletIds.length === 0) {
-    return {
-      ok: false,
-      normalizedOutletIds,
-      blockedRemovedOutletIds: [],
-      reason: 'Select at least one outlet.',
-    };
-  }
-
-  const nextSet = new Set(normalizedOutletIds);
-  const currentUnique = Array.from(new Set(staffRow.outlet_ids.filter(Boolean)));
-  const blockedRemovedOutletIds = currentUnique.filter(
-    (oid) => !nextSet.has(oid) && isLastActiveForOutlet(staffRow, oid, activeCountByOutlet),
-  );
-
-  if (blockedRemovedOutletIds.length > 0) {
-    return {
-      ok: false,
-      normalizedOutletIds,
-      blockedRemovedOutletIds,
-      reason: 'Cannot unassign from an outlet where this is the last active staff account.',
-    };
-  }
-
-  return {
-    ok: true,
-    normalizedOutletIds,
-    blockedRemovedOutletIds: [],
-    reason: null,
-  };
-}
-
-/**
- * Filters staff rows by search query (supporting optional leading `@` for usernames),
- * role ID, and active/inactive status.
- */
 export function filterStaffAccounts(
   staffList: readonly StaffDto[],
   filters: {
@@ -289,53 +125,68 @@ export function filterStaffAccounts(
   },
 ): StaffDto[] {
   const rawQuery = (filters.search ?? '').trim().toLowerCase();
-  const normalizedHandleQuery = rawQuery.replace(/^@+/, '');
+  const handleQuery = rawQuery.replace(/^@+/, '');
   const roleFilter = filters.roleId ?? 'all';
   const statusFilter = filters.status ?? 'all';
 
   return staffList.filter((member) => {
-    if (roleFilter !== 'all' && member.role_id !== roleFilter) return false;
     if (statusFilter === 'active' && !member.is_active) return false;
     if (statusFilter === 'inactive' && member.is_active) return false;
-    if (!rawQuery) return true;
+    if (roleFilter !== 'all' && member.role_id !== roleFilter) return false;
 
+    if (!rawQuery) return true;
     return (
       member.full_name.toLowerCase().includes(rawQuery) ||
-      member.username.toLowerCase().includes(normalizedHandleQuery || rawQuery) ||
+      member.username.toLowerCase().includes(handleQuery || rawQuery) ||
       member.role_name.toLowerCase().includes(rawQuery) ||
       (member.phone ?? '').toLowerCase().includes(rawQuery)
     );
   });
 }
 
-/**
- * Returns brand staff members not yet assigned to `outletId` when multiple outlets exist.
- */
-export function getAssignableStaffForOutlet(
-  allBrandStaff: readonly StaffDto[],
-  outletId: string | null | undefined,
-  totalOutlets: number,
-): StaffDto[] {
-  if (!outletId || totalOutlets <= 1) return [];
-  return allBrandStaff.filter((member) => !member.outlet_ids.includes(outletId));
+export function groupPermissionsByCategory(
+  permissions: readonly PermissionDef[],
+  search = '',
+): Array<{ category: string; items: PermissionDef[] }> {
+  const q = search.trim().toLowerCase();
+  const map = new Map<string, PermissionDef[]>();
+  for (const perm of permissions) {
+    if (
+      q &&
+      !perm.label.toLowerCase().includes(q) &&
+      !perm.description.toLowerCase().includes(q) &&
+      !perm.code.toLowerCase().includes(q) &&
+      !perm.category.toLowerCase().includes(q)
+    ) {
+      continue;
+    }
+    const list = map.get(perm.category) ?? [];
+    list.push(perm);
+    map.set(perm.category, list);
+  }
+  return Array.from(map.entries()).map(([category, items]) => ({ category, items }));
 }
 
-/**
- * Clamps a 1-based page number to `[1, totalPages]` for the given item count and page size.
- */
-export function clampPage(page: number, totalItems: number, pageSize: number): number {
-  const safeSize = Math.max(1, Math.floor(pageSize));
-  const totalPages = Math.max(1, Math.ceil(Math.max(0, totalItems) / safeSize));
-  return Math.min(Math.max(1, Math.floor(page)), totalPages);
+export function sameStringSet(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const setB = new Set(b);
+  return a.every((x) => setB.has(x));
 }
 
-/**
- * Resolves a human-readable role name from a role list, falling back to `fallbackName`.
- */
-export function findRoleLabel(
-  roles: readonly Pick<RoleDto, 'id' | 'name'>[],
-  roleId: string,
-  fallbackName?: string,
-): string {
-  return roles.find((r) => r.id === roleId)?.name ?? fallbackName ?? roleId;
+export function isRoleDraftDirty(
+  saved: Pick<RoleDto, 'name' | 'description' | 'permissions' | 'max_discount_bps' | 'max_void_minor'>,
+  draft: Pick<RoleDto, 'name' | 'description' | 'permissions' | 'max_discount_bps' | 'max_void_minor'>,
+): boolean {
+  return (
+    saved.name.trim() !== draft.name.trim() ||
+    saved.description.trim() !== draft.description.trim() ||
+    saved.max_discount_bps !== draft.max_discount_bps ||
+    saved.max_void_minor !== draft.max_void_minor ||
+    !sameStringSet(saved.permissions, draft.permissions)
+  );
+}
+
+export function formatRupeesFromMinor(minor: number): string {
+  const rupees = Math.max(0, Math.round(minor)) / 100;
+  return rupees % 1 === 0 ? `₹${rupees.toFixed(0)}` : `₹${rupees.toFixed(2)}`;
 }

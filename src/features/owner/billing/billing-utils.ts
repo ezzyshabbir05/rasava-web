@@ -7,7 +7,7 @@ import type {
 
 export type GstRegistrationType = 'UNREGISTERED' | 'REGULAR' | 'COMPOSITION';
 export type TaxPricingMode = 'EXCLUSIVE' | 'INCLUSIVE';
-export type RoundingMode = 'NEAREST_WHOLE' | 'NEAREST_HALF' | 'NONE';
+export type RoundingMode = 'NEAREST_WHOLE' | 'NONE';
 
 export const GST_REGISTRATION_OPTIONS: Array<{
   value: GstRegistrationType;
@@ -63,10 +63,10 @@ export const ROUNDING_MODE_OPTIONS: Array<{
   value: RoundingMode;
   label: string;
   shortLabel: string;
+  stepMinor: number;
 }> = [
-  { value: 'NEAREST_WHOLE', label: 'Nearest ₹1 (Recommended)', shortLabel: 'Nearest ₹1' },
-  { value: 'NEAREST_HALF', label: 'Nearest ₹0.50', shortLabel: 'Nearest ₹0.50' },
-  { value: 'NONE', label: 'Exact paise (No rounding)', shortLabel: 'Exact paise' },
+  { value: 'NEAREST_WHOLE', label: 'Nearest ₹1 (Recommended)', shortLabel: 'Nearest ₹1', stepMinor: 100 },
+  { value: 'NONE', label: 'Exact paise (No rounding)', shortLabel: 'Exact paise', stepMinor: 0 },
 ];
 
 export const INVOICE_TEMPLATE_PRESETS: Array<{ label: string; template: string }> = [
@@ -103,9 +103,6 @@ export function normalizeLoadedSettings(raw: OutletSettingsDto): OutletSettingsD
     ? Math.max(2, Math.min(KDS_OVERDUE_MAX_MINUTES, Math.round(raw.kds_overdue_minutes)))
     : 20;
   const overdue = Math.max(warn + 1, overdueRaw);
-  const maxDiscountBps = Number.isFinite(raw.max_self_discount_bps)
-    ? Math.max(0, Math.min(10_000, Math.round(raw.max_self_discount_bps)))
-    : 0;
 
   return {
     ...raw,
@@ -118,9 +115,6 @@ export function normalizeLoadedSettings(raw: OutletSettingsDto): OutletSettingsD
     kot_daily_reset: Boolean(raw.kot_daily_reset),
     kds_warning_minutes: warn,
     kds_overdue_minutes: overdue,
-    require_approval_for_cancel: Boolean(raw.require_approval_for_cancel),
-    require_approval_for_reprint: Boolean(raw.require_approval_for_reprint),
-    max_self_discount_bps: maxDiscountBps,
     upi_vpa: raw.upi_vpa?.trim() ? raw.upi_vpa.trim() : null,
     upi_payee_name: raw.upi_payee_name?.trim() ? raw.upi_payee_name.trim() : null,
     receipt_header: raw.receipt_header ?? '',
@@ -297,13 +291,11 @@ export function validateKotAndKds(input: {
   kotPrefix: string;
   kdsWarningMinutes: number;
   kdsOverdueMinutes: number;
-  maxSelfDiscountPct: number;
 }): {
   error: string | null;
   kotPrefix: string;
   kdsWarningMinutes: number;
   kdsOverdueMinutes: number;
-  maxSelfDiscountBps: number;
 } {
   const kotPrefix = input.kotPrefix.trim().toUpperCase();
   if (!kotPrefix) {
@@ -312,7 +304,6 @@ export function validateKotAndKds(input: {
       kotPrefix: '',
       kdsWarningMinutes: 10,
       kdsOverdueMinutes: 20,
-      maxSelfDiscountBps: 0,
     };
   }
   if (kotPrefix.length > MAX_KOT_PREFIX_LENGTH || !KOT_PREFIX_REGEX.test(kotPrefix)) {
@@ -321,7 +312,6 @@ export function validateKotAndKds(input: {
       kotPrefix,
       kdsWarningMinutes: 10,
       kdsOverdueMinutes: 20,
-      maxSelfDiscountBps: 0,
     };
   }
 
@@ -333,7 +323,6 @@ export function validateKotAndKds(input: {
       kotPrefix,
       kdsWarningMinutes: warn,
       kdsOverdueMinutes: overdue,
-      maxSelfDiscountBps: 0,
     };
   }
   if (!Number.isInteger(overdue) || overdue < 2 || overdue > KDS_OVERDUE_MAX_MINUTES) {
@@ -342,7 +331,6 @@ export function validateKotAndKds(input: {
       kotPrefix,
       kdsWarningMinutes: warn,
       kdsOverdueMinutes: overdue,
-      maxSelfDiscountBps: 0,
     };
   }
   if (overdue <= warn) {
@@ -351,18 +339,6 @@ export function validateKotAndKds(input: {
       kotPrefix,
       kdsWarningMinutes: warn,
       kdsOverdueMinutes: overdue,
-      maxSelfDiscountBps: 0,
-    };
-  }
-
-  const pct = Number(input.maxSelfDiscountPct);
-  if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
-    return {
-      error: 'Cashier self-discount cap must be between 0% and 100%.',
-      kotPrefix,
-      kdsWarningMinutes: warn,
-      kdsOverdueMinutes: overdue,
-      maxSelfDiscountBps: 0,
     };
   }
 
@@ -371,7 +347,6 @@ export function validateKotAndKds(input: {
     kotPrefix,
     kdsWarningMinutes: warn,
     kdsOverdueMinutes: overdue,
-    maxSelfDiscountBps: Math.round(pct * 100),
   };
 }
 
@@ -459,7 +434,6 @@ export function validateAndPrepareSettingsSave(
   options?: {
     outletCode?: string;
     fiscalStartMonth?: number;
-    maxSelfDiscountPctInput?: number;
   },
 ): {
   error: string | null;
@@ -479,16 +453,10 @@ export function validateAndPrepareSettingsSave(
     };
   }
 
-  const maxPct =
-    options?.maxSelfDiscountPctInput !== undefined
-      ? options.maxSelfDiscountPctInput
-      : draft.max_self_discount_bps / 100;
-
   const opsEval = validateKotAndKds({
     kotPrefix: draft.kot_prefix,
     kdsWarningMinutes: draft.kds_warning_minutes,
     kdsOverdueMinutes: draft.kds_overdue_minutes,
-    maxSelfDiscountPct: maxPct,
   });
   if (opsEval.error) {
     return {
@@ -523,7 +491,6 @@ export function validateAndPrepareSettingsSave(
       kot_prefix: opsEval.kotPrefix,
       kds_warning_minutes: opsEval.kdsWarningMinutes,
       kds_overdue_minutes: opsEval.kdsOverdueMinutes,
-      max_self_discount_bps: opsEval.maxSelfDiscountBps,
       upi_vpa: receiptEval.upiVpa,
       upi_payee_name: receiptEval.upiPayeeName,
       receipt_header: receiptEval.receiptHeader,
@@ -617,22 +584,24 @@ export function collectComplianceAdvisories(input: {
 }
 
 /**
- * Rounds a monetary amount in paise according to the outlet's configured rounding mode.
+ * Rounds a monetary amount in paise using a step size (e.g. 100 = ₹1, 50 = ₹0.50, 0 = none).
  */
 export function roundAmountPaise(
   amountPaise: number,
   roundingMode: string,
+  stepMinorOverride?: number,
 ): { roundedPaise: number; roundOffPaise: number } {
   const safeAmount = Math.round(amountPaise);
-  if (roundingMode === 'NEAREST_WHOLE') {
-    const roundedPaise = Math.round(safeAmount / 100) * 100;
-    return { roundedPaise, roundOffPaise: roundedPaise - safeAmount };
+  const step =
+    stepMinorOverride !== undefined
+      ? stepMinorOverride
+      : ROUNDING_MODE_OPTIONS.find((m) => m.value === roundingMode)?.stepMinor ??
+        (roundingMode === 'NEAREST_WHOLE' ? 100 : 0);
+  if (step <= 1) {
+    return { roundedPaise: safeAmount, roundOffPaise: 0 };
   }
-  if (roundingMode === 'NEAREST_HALF') {
-    const roundedPaise = Math.round(safeAmount / 50) * 50;
-    return { roundedPaise, roundOffPaise: roundedPaise - safeAmount };
-  }
-  return { roundedPaise: safeAmount, roundOffPaise: 0 };
+  const roundedPaise = Math.round(safeAmount / step) * step;
+  return { roundedPaise, roundOffPaise: roundedPaise - safeAmount };
 }
 
 /**
@@ -759,9 +728,6 @@ export function haveSettingsChanged(
     draft.kot_daily_reset !== saved.kot_daily_reset ||
     draft.kds_warning_minutes !== saved.kds_warning_minutes ||
     draft.kds_overdue_minutes !== saved.kds_overdue_minutes ||
-    draft.require_approval_for_cancel !== saved.require_approval_for_cancel ||
-    draft.require_approval_for_reprint !== saved.require_approval_for_reprint ||
-    draft.max_self_discount_bps !== saved.max_self_discount_bps ||
     (draft.upi_vpa?.trim().toLowerCase() ?? '') !==
       (saved.upi_vpa?.trim().toLowerCase() ?? '') ||
     (draft.upi_payee_name?.trim() ?? '') !== (saved.upi_payee_name?.trim() ?? '') ||

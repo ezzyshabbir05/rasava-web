@@ -52,6 +52,19 @@ export function validateTableCode(raw: string): string | null {
   return null;
 }
 
+export function validateOptionalSeatCapacity(raw: string): {
+  value: number | null;
+  error: string | null;
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) return { value: null, error: null };
+  const parsed = Number(trimmed);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 50) {
+    return { value: null, error: 'Enter a whole number from 1 to 50, or leave blank.' };
+  }
+  return { value: parsed, error: null };
+}
+
 export function buildBulkPreview(
   prefixRaw: string,
   startNum: number,
@@ -131,10 +144,10 @@ export function deriveSummary(data: TablesBundleDto): FloorplanSummaryDto {
     active_sections: data.sections.filter((s) => s.is_active).length,
     total_tables: data.tables.length,
     active_tables: data.tables.filter((t) => t.is_active).length,
-    total_seats: data.tables.reduce((sum, t) => sum + t.seat_capacity, 0),
+    total_seats: data.tables.reduce((sum, t) => sum + (t.seat_capacity ?? 0), 0),
     active_seats: data.tables
       .filter((t) => t.is_active)
-      .reduce((sum, t) => sum + t.seat_capacity, 0),
+      .reduce((sum, t) => sum + (t.seat_capacity ?? 0), 0),
     service_charge_sections: data.sections.filter((s) => s.is_active && s.service_charge_enabled)
       .length,
     tables_with_active_orders: Object.values(activeOrdersMap).filter((n) => n > 0).length,
@@ -152,8 +165,8 @@ export function getSectionStats(
   return {
     table_count: tables.length,
     active_table_count: tables.filter((t) => t.is_active).length,
-    total_seats: tables.reduce((s, t) => s + t.seat_capacity, 0),
-    active_seats: tables.filter((t) => t.is_active).reduce((s, t) => s + t.seat_capacity, 0),
+    total_seats: tables.reduce((s, t) => s + (t.seat_capacity ?? 0), 0),
+    active_seats: tables.filter((t) => t.is_active).reduce((s, t) => s + (t.seat_capacity ?? 0), 0),
     price_override_count: 0,
     active_order_count: tables.reduce((s, t) => s + (activeOrdersMap[t.id] ?? 0), 0),
   };
