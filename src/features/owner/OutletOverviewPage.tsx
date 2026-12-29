@@ -11,7 +11,7 @@ import {
   ShoppingCartIcon,
   StoreIcon,
   WalletIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ComingUpList, type ComingUpItem } from '@/components/analytics/ComingUpList';
 import { KpiStrip, type KpiMetric } from '@/components/analytics/KpiStrip';

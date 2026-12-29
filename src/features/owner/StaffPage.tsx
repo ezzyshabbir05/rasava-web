@@ -6,7 +6,7 @@ import {
   UserCheckIcon,
   UserMinusIcon,
   UsersIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';

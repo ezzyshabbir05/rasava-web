@@ -11,7 +11,7 @@ import {
   Trash2Icon,
   UtensilsCrossedIcon,
   XIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';

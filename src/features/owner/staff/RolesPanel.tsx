@@ -1,4 +1,4 @@
-import { LockIcon, MoreHorizontalIcon, PlusIcon, SearchIcon, Trash2Icon } from 'lucide-react';
+import { LockIcon, MoreHorizontalIcon, PlusIcon, SearchIcon, Trash2Icon } from '@/components/icons';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';

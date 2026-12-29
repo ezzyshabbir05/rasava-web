@@ -17,7 +17,7 @@ import {
   UsersIcon,
   UtensilsCrossedIcon,
   type LucideIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import { type ReactNode, useMemo, useState } from 'react';
 import {
   AppShell,

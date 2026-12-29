@@ -19,7 +19,7 @@ import {
   SunIcon,
   Undo2Icon,
   type LucideProps,
-} from 'lucide-react';
+} from '@/components/icons';
 import type { ComponentType } from 'react';
 
 const LUCIDE_MAP: Record<string, ComponentType<LucideProps>> = {

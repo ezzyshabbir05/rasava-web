@@ -1,4 +1,4 @@
-import { AlertTriangleIcon, SearchIcon } from 'lucide-react';
+import { AlertTriangleIcon, SearchIcon } from '@/components/icons';
 import { useMemo, useState } from 'react';
 import { KpiStrip } from '@/components/analytics/KpiStrip';
 import { BarList } from '@/components/kino/bar-list';

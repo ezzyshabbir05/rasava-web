@@ -6,7 +6,7 @@ import {
   ReceiptIcon,
   RefreshCwIcon,
   StoreIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';

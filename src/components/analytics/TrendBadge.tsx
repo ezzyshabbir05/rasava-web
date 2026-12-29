@@ -1,4 +1,4 @@
-import { TrendingDownIcon, TrendingUpIcon } from 'lucide-react';
+import { TrendingDownIcon, TrendingUpIcon } from '@/components/icons';
 import { cn } from '@/lib/utils';
 
 export function TrendBadge({

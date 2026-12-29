@@ -1,4 +1,4 @@
-import { AlertCircleIcon, AlertTriangleIcon, Trash2Icon } from 'lucide-react';
+import { AlertCircleIcon, AlertTriangleIcon, Trash2Icon } from '@/components/icons';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';

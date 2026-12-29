@@ -1,4 +1,4 @@
-import { QrCodeIcon, ReceiptIcon } from 'lucide-react';
+import { QrCodeIcon, ReceiptIcon } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';

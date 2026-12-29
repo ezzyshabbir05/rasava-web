@@ -1,4 +1,4 @@
-import { KeyRoundIcon, LinkIcon, PlusIcon, StoreIcon } from 'lucide-react';
+import { KeyRoundIcon, LinkIcon, PlusIcon, StoreIcon } from '@/components/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { LoginPage } from './components/LoginPage.tsx';

@@ -4,7 +4,7 @@ import {
   ArrowUpIcon,
   PlusIcon,
   Trash2Icon,
-} from 'lucide-react';
+} from '@/components/icons';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';

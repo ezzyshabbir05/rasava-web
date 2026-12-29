@@ -1,4 +1,4 @@
-import { InfoIcon } from 'lucide-react';
+import { InfoIcon } from '@/components/icons';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';

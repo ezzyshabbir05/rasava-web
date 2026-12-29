@@ -3,7 +3,7 @@ import {
   RotateCcwIcon,
   SquareIcon,
   XIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import {
   type FormEvent,
   type KeyboardEvent,

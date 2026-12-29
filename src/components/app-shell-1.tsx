@@ -13,7 +13,7 @@ import {
   ShareIcon,
   UserIcon,
   UsersIcon,
-} from 'lucide-react'
+} from '@/components/icons'
 import { type ReactNode, useId, useState } from 'react'
 
 import {

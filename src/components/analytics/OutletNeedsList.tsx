@@ -1,4 +1,4 @@
-import { CheckCircle2Icon, ChevronRightIcon, type LucideIcon } from 'lucide-react';
+import { CheckCircle2Icon, ChevronRightIcon, type LucideIcon } from '@/components/icons';
 import { IconTile } from '@/components/kino/icon-tile';
 import { Button } from '@/components/ui/button';
 import {

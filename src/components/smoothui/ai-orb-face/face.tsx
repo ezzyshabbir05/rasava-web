@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { Check, CirclePause, Eye, TriangleAlert } from "lucide-react";
+import { Check, CirclePause, Eye, TriangleAlert } from '@/components/icons';
 import { useRef } from "react";
 import { EYES, FOLLOWS_POINTER } from "./data";
 import { FACE_STYLES } from "./face-styles";

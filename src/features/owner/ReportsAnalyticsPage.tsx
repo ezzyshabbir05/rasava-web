@@ -3,7 +3,7 @@ import {
   DownloadIcon,
   RefreshCwIcon,
   StoreIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { KpiStrip, type KpiMetric } from '@/components/analytics/KpiStrip';
 import { Bar, BarChart } from '@/components/kino/bar-chart';

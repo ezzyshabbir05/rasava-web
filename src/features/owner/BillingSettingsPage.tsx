@@ -14,7 +14,7 @@ import {
   ShieldCheckIcon,
   ShoppingBagIcon,
   StoreIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { KpiStrip, type KpiMetric } from '@/components/analytics/KpiStrip';

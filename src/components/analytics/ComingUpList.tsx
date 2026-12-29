@@ -1,4 +1,4 @@
-import { CalendarClockIcon, type LucideIcon } from 'lucide-react';
+import { CalendarClockIcon, type LucideIcon } from '@/components/icons';
 import {
   Card,
   CardContent,

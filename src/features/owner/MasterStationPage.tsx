@@ -7,7 +7,7 @@ import {
   RotateCcwIcon,
   StoreIcon,
   UnlinkIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
